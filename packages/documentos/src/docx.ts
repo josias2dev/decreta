@@ -10,7 +10,8 @@
  *   "## " título de seção (negrito, caixa alta)
  *   "### " subtítulo (negrito)
  *   "- "  item de lista;  "1. " item numerado
- *   **negrito**, *itálico* e [COMPLETAR: ...] (marcado em amarelo para revisar)
+ *   **negrito**, *itálico* e as marcas de revisão, como [COMPLETAR: ...] e
+ *   [CONFERIR A LEI: ...] (em amarelo, pelos `trechos` de @decreta/core)
  *
  * Sai limpo: [A COMPROVAR: ...] vira [COMPLETAR: ...] e as marcas internas somem.
  */

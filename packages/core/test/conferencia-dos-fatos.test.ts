@@ -194,6 +194,17 @@ describe("cobertura: o que a IA não listou", () => {
     expect(conferirFatos({ texto, fontes, listados: [] }).texto).toBe(texto);
   });
 
+  test("a frase com a marca da lei ou do fundamento já está apontada, e a data dentro da marca não é fato", () => {
+    const texto = [
+      "## Dos fatos",
+      "O fornecedor deixou de prestar a informação devida ao consumidor [CONFERIR O FUNDAMENTO: dever de informação desde 01/01/2020].",
+      "A ré descumpriu o prazo legal de resposta ao consumidor [CONFERIR A LEI: prazo de resposta ao consumidor].",
+    ].join("\n\n");
+    const r = conferirFatos({ texto, fontes, listados: [] });
+    expect(r.texto).toBe(texto);
+    expect(r.avisos).toEqual([]);
+  });
+
   test("sem a lista da IA, não há o que cobrir", () => {
     const texto = "## Dos fatos\n\nA ré sempre prestou todo o suporte necessário ao autor.";
     expect(conferirFatos({ texto, fontes, listados: null }).texto).toBe(texto);

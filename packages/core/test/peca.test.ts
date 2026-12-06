@@ -24,6 +24,17 @@ describe("marcas de revisão", () => {
     expect(lacunas("[A COMPROVAR: comprovante]\n\n[cidade], [data].")).toBe(3);
   });
 
+  test("a lei e o fundamento a conferir ficam marcados e contam como lacuna", () => {
+    const texto = "Responde pelo art. 9.999 do CPC [CONFERIR A LEI: art. 9.999 do CPC]. O ônus se inverte. [CONFERIR O FUNDAMENTO: inversão do ônus da prova]";
+    expect(trechos(texto)).toEqual([
+      { texto: "Responde pelo art. 9.999 do CPC " },
+      { texto: "[CONFERIR A LEI: art. 9.999 do CPC]", marcar: true, negrito: true },
+      { texto: ". O ônus se inverte. " },
+      { texto: "[CONFERIR O FUNDAMENTO: inversão do ônus da prova]", marcar: true, negrito: true },
+    ]);
+    expect(lacunas(texto)).toBe(2);
+  });
+
   test("o colchete comum não parte o texto", () => {
     expect(trechos("Laudo [evento 87] e citação [...] e [sic].")).toEqual([{ texto: "Laudo [evento 87] e citação [...] e [sic]." }]);
   });
@@ -45,7 +56,7 @@ describe("o texto que sai no DOCX", () => {
   });
 
   test("as outras marcas de revisão ficam para aparecer em amarelo", () => {
-    const texto = "Falta [COMPLETAR: valor], [JURISPRUDÊNCIA: tese] e [CPF].";
+    const texto = "Falta [COMPLETAR: valor], [JURISPRUDÊNCIA: tese], [CONFERIR A LEI: art. 9.999 do CPC], [CONFERIR O FUNDAMENTO: dano moral] e [CPF].";
     expect(limparParaDocx(texto)).toBe(texto);
   });
 });

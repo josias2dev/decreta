@@ -182,7 +182,7 @@ const SECAO_DE_FATOS = /\b(?:fatos?|s[íi]ntese|relat[óo]rio|hist[óo]rico|cont
 const SECAO_MISTA = /\b(?:direito|fundamentos?|m[ée]rito)\b/iu;
 /** Frase curta na seção de fatos não afirma nada ("É o relato."). */
 const FRASE_MINIMA = 40;
-const MARCA_DE_REVISAO = /\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA)[^\]]*\]/g;
+const MARCA_DE_REVISAO = /\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI|CONFERIR O FUNDAMENTO)[^\]]*\]/g;
 const LINHA_DO_FECHO = /^[^,\n]{2,60},\s*\d{1,2}[º°]?\s+de\s+\p{L}+\s+de\s+\d{4}\.?\s*$/gmu;
 const FIM_DE_FRASE = /[.!?]+(?=\s+[\p{Lu}"“(\[]|\s*$)/gu;
 

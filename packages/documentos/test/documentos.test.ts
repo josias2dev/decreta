@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import JSZip from "jszip";
 import { armazenamentoEmDisco, armazenamentoEmMemoria, blocos, extrairTexto, gerarDocx, MIME_DOCX, nomeDoArquivo, trechos } from "../src/index.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -70,6 +71,17 @@ describe("DOCX no timbre", () => {
     expect(texto).not.toContain("mention");
     expect(texto).toContain("o STJ decidiu (evento 87, fl. 3)");
     expect(texto).not.toContain("peticao.pdf");
+  });
+
+  test("a lei e o fundamento a conferir saem em amarelo, como as outras marcas de revisão", async () => {
+    const bytes = await gerarDocx({
+      titulo: "Contestação",
+      texto: "Responde pelo art. 9.999 do CPC [CONFERIR A LEI: art. 9.999 do CPC]. O ônus se inverte [CONFERIR O FUNDAMENTO: inversão do ônus da prova]. Falta [COMPLETAR: valor].",
+      timbre: { nome: "Souza & Mendes Advocacia" },
+    });
+    const xml = await (await JSZip.loadAsync(bytes)).file("word/document.xml")!.async("string");
+    const amarelos = [...xml.matchAll(/<w:r>(?:(?!<\/w:r>).)*?<w:highlight w:val="yellow"\/>(?:(?!<\/w:r>).)*?<w:t[^>]*>([^<]*)<\/w:t>/gs)].map((m) => m[1]);
+    expect(amarelos).toEqual(["[CONFERIR A LEI: art. 9.999 do CPC]", "[CONFERIR O FUNDAMENTO: inversão do ônus da prova]", "[COMPLETAR: valor]"]);
   });
 
   test("nome do arquivo", () => {

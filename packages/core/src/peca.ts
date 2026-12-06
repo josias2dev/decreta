@@ -4,7 +4,8 @@
  *   "# "  endereçamento;  "## " título de seção;  "### " subtítulo
  *   "- "  item de lista;  "1. " item numerado
  *   **negrito**, *itálico* e as marcas em amarelo para revisar: [COMPLETAR: ...],
- *   [A COMPROVAR: ...], [JURISPRUDÊNCIA: ...] e o campo em branco, como [CPF]
+ *   [A COMPROVAR: ...], [JURISPRUDÊNCIA: ...], [CONFERIR A LEI: ...],
+ *   [CONFERIR O FUNDAMENTO: ...] e o campo em branco, como [CPF]
  */
 
 export type Trecho = { texto: string; negrito?: boolean; italico?: boolean; marcar?: boolean };
@@ -22,6 +23,9 @@ export function ehCampoEmBranco(conteudo: string): boolean {
   return CAMPOS.test(c) || /^[\p{Lu}\s_./-]{2,}$/u.test(c);
 }
 
+/** O começo das marcas de revisão: o que sai em amarelo no editor e no DOCX e conta como lacuna. */
+const MARCA_DE_REVISAO = /^\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI|CONFERIR O FUNDAMENTO)/;
+
 /** **negrito**, *itálico*, as marcas de revisão e os campos em branco em trechos. */
 export function trechos(linha: string): Trecho[] {
   const saida: Trecho[] = [];
@@ -31,7 +35,7 @@ export function trechos(linha: string): Trecho[] {
     const t = m[0];
     const colchete = t.startsWith("[");
     // Colchete comum fica no texto em volta, sem virar trecho à parte.
-    if (colchete && !/^\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA)/.test(t) && !ehCampoEmBranco(t.slice(1, -1))) continue;
+    if (colchete && !MARCA_DE_REVISAO.test(t) && !ehCampoEmBranco(t.slice(1, -1))) continue;
     if (m.index! > fim) saida.push({ texto: linha.slice(fim, m.index) });
     if (t.startsWith("**")) saida.push({ texto: t.slice(2, -2), negrito: true });
     else if (t.startsWith("*")) saida.push({ texto: t.slice(1, -1), italico: true });
@@ -42,7 +46,7 @@ export function trechos(linha: string): Trecho[] {
   return saida.filter((t) => t.texto.length > 0);
 }
 
-/** Quantos [COMPLETAR: ...], [A COMPROVAR: ...], [JURISPRUDÊNCIA: ...] e campos em branco ainda faltam no texto. */
+/** Quantas marcas de revisão ([COMPLETAR: ...], [A COMPROVAR: ...], [CONFERIR A LEI: ...]...) e campos em branco ainda faltam no texto. */
 export function lacunas(texto: string): number {
   return texto.split("\n").reduce((n, linha) => n + trechos(linha).filter((t) => t.marcar).length, 0);
 }
