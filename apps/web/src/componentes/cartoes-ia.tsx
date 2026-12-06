@@ -214,29 +214,81 @@ const JUNTAR_A_PARTIR_DE = 3;
 /** A consulta que deu errado e que a IA refez logo depois (a mesma ferramenta, mais adiante na resposta): o passo dela sai. */
 const refeita = (f: Ferramenta, i: number, todas: Ferramenta[]) => !!erroDaParte(f) && todas.slice(i + 1).some((x) => x.nome === f.nome);
 
+/** Uma linha do que a IA consultou: uma consulta, ou várias seguidas da mesma ferramenta. */
+export interface LinhaDoPasso {
+  chave: string;
+  nome: string;
+  rotulo: string;
+  /** O rótulo inteiro, ou o de cada consulta do grupo, e o erro: vai no title. */
+  titulo: string;
+  lendo: boolean;
+  falhou: boolean;
+}
+
+const lendoA = (f: Ferramenta, escrevendo: boolean) => escrevendo && f.saida === undefined && !erroDaParte(f);
+const naoDeu = (f: Ferramenta, escrevendo: boolean) => !lendoA(f, escrevendo) && (!!erroDaParte(f) || f.saida == null);
+const naoDeram = (n: number) => `${numero(n)} ${n === 1 ? "não deu certo" : "não deram certo"}`;
+
+/** "Lei · 6 buscas", "Conferindo 8 citações…", "3 prazos · 2 consultas". */
+function rotuloDoGrupo(grupo: Ferramenta[], escrevendo: boolean): string {
+  const nome = grupo[0]!.nome;
+  const n = grupo.length;
+  const falhas = grupo.filter((f) => naoDeu(f, escrevendo)).length;
+  if (falhas === n) return `${LENDO[nome] ?? "Consulta"}: ${numero(n)} consultas não deram certo`;
+  const lendo = grupo.some((f) => lendoA(f, escrevendo));
+  const sufixo = falhas > 0 && !lendo ? ` · ${naoDeram(falhas)}` : "";
+  if (nome === "citar") return lendo ? `Conferindo ${numero(n)} citações…` : `${numero(n)} citações conferidas${sufixo}`;
+  if (lendo) return `${LENDO[nome] ?? "Consultando"}… (${numero(n)} consultas)`;
+  if (nome === "buscarLei") return `Lei · ${numero(n)} buscas${sufixo}`;
+  if (nome === "buscarJurisprudencia") return `Acervo · ${numero(n)} buscas${sufixo}`;
+  const ultima = [...grupo].reverse().find((f) => !naoDeu(f, escrevendo))!;
+  return `${rotuloDoPasso(ultima, escrevendo)} · ${numero(n)} consultas${sufixo}`;
+}
+
+/**
+ * As consultas da mesma ferramenta viram uma linha só, na ordem em que a ferramenta apareceu:
+ * seis buscas na lei e oito citações, mesmo intercaladas, são duas linhas.
+ */
+export function linhasDosPassos(ferramentas: Ferramenta[], escrevendo: boolean): LinhaDoPasso[] {
+  const porNome = new Map<string, Ferramenta[]>();
+  for (const f of ferramentas) porNome.set(f.nome, [...(porNome.get(f.nome) ?? []), f]);
+  return [...porNome.values()].map((g) => {
+    const primeira = g[0]!;
+    if (g.length === 1) {
+      const rotulo = rotuloDoPasso(primeira, escrevendo);
+      return { chave: primeira.id, nome: primeira.nome, rotulo, titulo: erroDaParte(primeira) ?? rotulo, lendo: lendoA(primeira, escrevendo), falhou: naoDeu(primeira, escrevendo) };
+    }
+    return {
+      chave: primeira.id,
+      nome: primeira.nome,
+      rotulo: rotuloDoGrupo(g, escrevendo),
+      titulo: g.map((f) => erroDaParte(f) ?? rotuloDoPasso(f, escrevendo)).join("\n"),
+      lendo: g.some((f) => lendoA(f, escrevendo)),
+      falhou: g.every((f) => naoDeu(f, escrevendo)),
+    };
+  });
+}
+
 export function Passos({ ferramentas: todas, escrevendo = false }: { ferramentas: Ferramenta[]; escrevendo?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const ferramentas = todas.filter((f, i) => !refeita(f, i, todas));
   if (!ferramentas.length) return null;
+  const linhas = linhasDosPassos(ferramentas, escrevendo);
   const lista = (
     <ul className={cn("dc-passos", aberto && "dc-passos--aberto")} aria-label="O que a IA consultou">
-      {ferramentas.map((f) => {
-        const Icone = ICONE[f.nome] ?? FileText;
-        const erro = erroDaParte(f);
-        const lendo = escrevendo && f.saida === undefined && !erro;
-        const falhou = !lendo && (!!erro || f.saida == null);
-        const rotulo = rotuloDoPasso(f, escrevendo);
-        // O rótulo cortado (até 280 px) e o erro inteiro ficam no title.
+      {linhas.map((l) => {
+        const Icone = ICONE[l.nome] ?? FileText;
+        // O rótulo cortado (até 280 px), o erro inteiro e as consultas do grupo ficam no title.
         return (
-          <li key={f.id} className={cn("dc-passo", lendo && "is-lendo", falhou && "is-erro")} title={erro ?? rotulo}>
-            {lendo ? <LoaderCircle className="dc-gira" aria-hidden /> : falhou ? <CircleAlert aria-hidden /> : <Icone aria-hidden />}
-            <span>{rotulo}</span>
+          <li key={l.chave} className={cn("dc-passo", l.lendo && "is-lendo", l.falhou && "is-erro")} title={l.titulo}>
+            {l.lendo ? <LoaderCircle className="dc-gira" aria-hidden /> : l.falhou ? <CircleAlert aria-hidden /> : <Icone aria-hidden />}
+            <span>{l.rotulo}</span>
           </li>
         );
       })}
     </ul>
   );
-  if (escrevendo || ferramentas.length < JUNTAR_A_PARTIR_DE) return lista;
+  if (escrevendo || linhas.length < JUNTAR_A_PARTIR_DE) return lista;
   const falhas = ferramentas.filter((f) => !!erroDaParte(f) || f.saida == null).length;
   return (
     <>
