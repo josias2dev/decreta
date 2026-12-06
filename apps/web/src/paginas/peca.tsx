@@ -8,7 +8,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { BookMarked, Check, CircleAlert, Download, FilePlus, FileText, Handshake, Landmark, ListTree, MessageSquareText, Pencil, RefreshCw, Shield, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { AjusteDaPecaPainel } from "@/componentes/ajuste-da-peca";
-import { AntesDeProtocolar, AvisoAoBaixar, pontosAntesDeProtocolar, type PontoNaLista } from "@/componentes/antes-de-protocolar";
+import { AntesDeProtocolar, AvisoAoBaixar, pontosAntesDeProtocolar, type CitacaoAConfirmar, type PecaComConferencia, type PontoNaLista } from "@/componentes/antes-de-protocolar";
 import { useAviso } from "@/componentes/avisos";
 import { DataViva } from "@/componentes/data-viva";
 import { Dialogo } from "@/componentes/dialogo";
@@ -195,6 +195,13 @@ export function PecaPage() {
     onError: (err) => avisar(mensagemDoErro(err), { erro: true }),
   });
 
+  // Cada citação não verificada, confirmada uma a uma pelo advogado antes da revisão.
+  const confirmar = useMutation({
+    mutationFn: (c: CitacaoAConfirmar) => api(`/pecas/${pecaId}/citacoes/confirmar`, { json: { chave: c.chave, trecho: c.trecho } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["peca", pecaId] }),
+    onError: (err) => avisar(mensagemDoErro(err), { erro: true }),
+  });
+
   if (!consulta && !search.id) {
     const corpo = (
       <Vazio
@@ -372,7 +379,18 @@ export function PecaPage() {
   const citacoes = podeAvaliar && salva && <VerificacaoDaPeca pecaId={pecaId!} verificacao={salva.verificacao} hoje={eu.data?.hoje} />;
   const registro = pecaId && salva && !gerando && <RegistroDeRevisao pecaId={pecaId} revisoes={salva.revisoes} hoje={eu.data?.hoje} folha={(t) => <Folha texto={t} timbre={timbre} />} />;
   const guardar = peca && pecaId && <GuardarComoModelo pecaId={pecaId} titulo={peca.titulo} aberto={guardando} aoFechar={() => setGuardando(false)} />;
-  const antes = textoDaChecagem.trim() && !gerando && <AntesDeProtocolar pontos={pontos} aoIr={irAoPonto} />;
+  // O estado conferida e as citações a confirmar valem para o texto salvo: enquanto edita, ficam de fora.
+  const conferivel = podeAvaliar ? (salva as PecaComConferencia | undefined) : undefined;
+  const antes = textoDaChecagem.trim() && !gerando && (
+    <AntesDeProtocolar
+      pontos={pontos}
+      aoIr={irAoPonto}
+      conferida={conferivel?.conferida}
+      aConfirmar={revisada ? undefined : conferivel?.aConfirmar}
+      aoConfirmar={(c) => confirmar.mutate(c)}
+      confirmando={confirmar.isPending && confirmar.variables ? `${confirmar.variables.chave}-${confirmar.variables.trecho}` : null}
+    />
+  );
   const fatos = podeAvaliar && salva && <FatosDaPeca conferencia={salva.conferencia} conferindo={conferindo} iaLigada={iaLigada} aoConferir={() => void conferirFatos(pecaId!)} aoAbrir={setFatoAberto} />;
   const julgados = podeAvaliar && salva && <JulgadosDaPeca pecaId={pecaId!} texto={texto} julgados={salva.julgados} aoInserir={() => void qc.invalidateQueries({ queryKey: ["peca", pecaId] })} />;
   const ajuste = podeAvaliar && salva && iaLigada && <AjusteDaPecaPainel pecaId={pecaId!} texto={texto} aoAplicar={(novo) => salvar.mutate({ texto: novo, ajuste: true })} aplicando={salvar.isPending} />;
