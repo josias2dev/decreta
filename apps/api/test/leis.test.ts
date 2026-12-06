@@ -11,7 +11,7 @@ import { SLUG_DA_DEMONSTRACAO } from "../src/demonstracao/slug.ts";
 import { createAuth } from "../src/auth.ts";
 import { readEnv } from "../src/env.ts";
 import { criarEscritorio } from "../src/escritorio-novo.ts";
-import { guardarLeisDaTabela, verificarCitacoes } from "../src/servicos/acervo.ts";
+import { guardarLeisDaTabela, redacaoDiferenteNaData, verificarCitacoes } from "../src/servicos/acervo.ts";
 import { buscarNasLeis, dispositivoPelaChave, rotuloDoDispositivo } from "../src/servicos/leis.ts";
 
 const fixture = (nome: string) => Bun.file(new URL(`../../../packages/tribunais/test/fixtures/${nome}`, import.meta.url));
@@ -30,6 +30,13 @@ const CLT = {
   alternateName: ["DEL-5452-1943-05-01", "Consolidação das Leis do Trabalho"],
   encoding: [{ version: "Current", additionalType: "CompilacaoMonoVigenteNaCD", contentUrl: "https://normas.leg.br/api/binario/clt/texto" }],
 };
+/** O dia fixo das verificações: o selo não depende do relógio de quem roda o teste. */
+const HOJE = "2026-12-06";
+const NOME_CPC = "Código de Processo Civil (2015) (CPC)";
+const NOME_CDC = "Código de Proteção e Defesa do Consumidor (CPDC)";
+const SO_A_ATUAL = "A fonte só traz a redação atual, sem as versões anteriores: se o fato for antigo, confira a redação que valia na época.";
+const DUAS_REDACOES = "A redação atual vale desde 30/07/2024; a anterior valeu de 16/03/2015 a 29/07/2024.";
+
 const CLT_CORTADA = "<html><body><p>Art. 1º Esta Consolidação estatui as normas.</p><p>Art. 3º Considera-se empregado toda pessoa física.</p></body></html>";
 
 describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositivo", () => {
@@ -37,6 +44,8 @@ describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositiv
   let cpc: any;
   let cdc: unknown;
   let cdcCompilado = "";
+  /** O escritório de demonstração: confere só no acervo, sem ir à fonte. */
+  let demo = "";
   const pedidos: string[] = [];
   const avisos: { msg: string; extra?: Record<string, unknown> }[] = [];
   const log = (msg: string, extra?: Record<string, unknown>) => void avisos.push({ msg, extra });
@@ -131,17 +140,47 @@ describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositiv
       slug: SLUG_DA_DEMONSTRACAO,
       dono: { email: "demo@decreta.local", nome: "Sócia da Demonstração", senha: "senha-bem-longa-123", cargo: "Advogada", oabNumero: "1.234", oabUf: "SC" },
     });
+    demo = organizationId;
     const antes = pedidos.length;
-    const citacoes = await verificarCitacoes({ db: t.db, fetch }, organizationId, "O art. 14 do CDC, o art. 6º, VIII, do CDC, o art. 1.003, § 6º, do CPC e o art. 246, I, do CPC.");
+    const citacoes = await verificarCitacoes({ db: t.db, fetch }, organizationId, "O art. 14 do CDC, o art. 6º, VIII, do CDC, o art. 1.003, § 6º, do CPC e o art. 246, I, do CPC.", { hoje: HOJE });
     expect(pedidos.length).toBe(antes);
     expect(citacoes.map((c) => [c.trecho, c.selo, c.motivo])).toEqual([
-      ["art. 14 do CDC", "verificada", "Em vigor no texto compilado do Código de Proteção e Defesa do Consumidor (CPDC)."],
-      ["art. 6º, VIII, do CDC", "verificada", "Em vigor no texto compilado do Código de Proteção e Defesa do Consumidor (CPDC)."],
-      ["art. 1.003, § 6º, do CPC", "verificada", "Em vigor no texto compilado do Código de Processo Civil (2015) (CPC)."],
+      // Só a redação atual: o motivo diz que as antigas não estão na fonte, sem rebaixar o selo.
+      ["art. 14 do CDC", "verificada", `Em vigor no texto compilado do ${NOME_CDC}. ${SO_A_ATUAL}`],
+      ["art. 6º, VIII, do CDC", "verificada", `Em vigor no texto compilado do ${NOME_CDC}. ${SO_A_ATUAL}`],
+      // Duas versões datadas: desde quando vale a atual e até quando valeu a anterior; o selo continua verificado.
+      ["art. 1.003, § 6º, do CPC", "verificada", `Em vigor no texto compilado do ${NOME_CPC}. ${DUAS_REDACOES}`],
       ["art. 246, I, do CPC", "com_ressalva", "Revogado em 26/08/2021."],
     ]);
     expect(citacoes[0]).toMatchObject({ texto: ART14_CDC, fonte: { nome: "normas.leg.br (Congresso Nacional)", url: URL_CDC } });
     expect(citacoes[2]!.texto).toContain("o tribunal determinará a correção do vício formal");
+  });
+
+  test("redação mudada há menos de 12 meses: o selo vira com ressalva; no dia em que faz 12 meses, volta a verificado", async () => {
+    const citar = async (texto: string, hoje: string) => (await verificarCitacoes({ db: t.db, fetch }, demo, texto, { hoje }))[0];
+    expect(await citar("o art. 1.003, § 6º, do CPC", "2025-07-29")).toMatchObject({
+      selo: "com_ressalva",
+      motivo: `Em vigor no texto compilado do ${NOME_CPC}. ${DUAS_REDACOES} A mudança tem menos de 12 meses: confira qual redação se aplica à data do fato.`,
+    });
+    expect(await citar("o art. 1.003, § 6º, do CPC", "2025-07-30")).toMatchObject({ selo: "verificada", motivo: `Em vigor no texto compilado do ${NOME_CPC}. ${DUAS_REDACOES}` });
+    // Num dia em que a original ainda valia, não há redação anterior a avisar.
+    expect(await citar("o art. 1.003, § 6º, do CPC", "2020-01-10")).toMatchObject({ selo: "verificada", motivo: `Em vigor no texto compilado do ${NOME_CPC}.` });
+    // Revogado continua como antes, mesmo com versão anterior guardada e revogação recente.
+    expect(await citar("o art. 246, I, do CPC", "2021-09-01")).toMatchObject({ selo: "com_ressalva", motivo: "Revogado em 26/08/2021." });
+  });
+
+  test("a redação em vigor numa data é diferente da atual? Só responde quando a fonte tem as versões datadas", async () => {
+    const par6 = "dispositivo:CPC:art1003_par6";
+    expect(await redacaoDiferenteNaData(t.db, par6, "2020-01-10", HOJE)).toBe(true);
+    expect(await redacaoDiferenteNaData(t.db, par6, "2024-07-29", HOJE)).toBe(true);
+    expect(await redacaoDiferenteNaData(t.db, par6, "2024-07-30", HOJE)).toBe(false);
+    expect(await redacaoDiferenteNaData(t.db, par6, "2025-03-01", HOJE)).toBe(false);
+    // Com outro "hoje", a atual é outra: em 10/01/2020 valia a original.
+    expect(await redacaoDiferenteNaData(t.db, par6, "2016-05-01", "2020-01-10")).toBe(false);
+    // Não dá para saber: antes de a lei existir, lei só com a redação atual, chave fora da tabela.
+    expect(await redacaoDiferenteNaData(t.db, par6, "2010-01-01", HOJE)).toBeNull();
+    expect(await redacaoDiferenteNaData(t.db, "dispositivo:CDC:art14", "1995-01-01", HOJE)).toBeNull();
+    expect(await redacaoDiferenteNaData(t.db, "dispositivo:CDC:art999", "2020-01-01", HOJE)).toBeNull();
   });
 
   test("artigo alterado vira versão nova: com a data no CPC; no CDC, a anterior se encerra na véspera da cópia", async () => {

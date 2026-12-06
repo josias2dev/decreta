@@ -2,14 +2,15 @@
  * Jurisprudência verificada: o acervo (temas do STJ, BNP e normas.leg.br) e a
  * conferência das citações de uma peça. Cada citação ganha um selo:
  *   verificada      existe na fonte oficial e está em vigor;
- *   com_ressalva    existe, mas cancelada, revogada, sem tese ou sem o texto do artigo;
+ *   com_ressalva    existe, mas cancelada, revogada, sem tese, sem o texto do artigo
+ *                   ou com a redação mudada há menos de 12 meses;
  *   nao_verificada  fora do acervo ("confira antes de usar"), nunca "inexistente".
  *
  * Os temas do STJ chegam pela carga semanal; o BNP e as leis, sob demanda, e
  * ficam guardados. A demonstração nunca vai às fontes: confere só no acervo.
  */
 import { createHash } from "node:crypto";
-import { citacaoDaBaseLegal, extrairCitacoes, formatarDia, hojeEm, somarDias, type Citacao } from "@decreta/core";
+import { citacaoDaBaseLegal, extrairCitacoes, formatarDia, hojeEm, somarDias, somarMeses, type Citacao } from "@decreta/core";
 import { acervoDispositivos, acervoDocumentos, acervoNormas, acervoNovidades, type Database, type DispositivoNoAcervo, type SeloDaCitacao, type VerificacaoDaPeca } from "@decreta/db";
 import {
   acharDispositivo,
@@ -23,7 +24,7 @@ import {
   type PrecedenteDoBnp,
   type VersaoDoDispositivo,
 } from "@decreta/tribunais";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { ehDemonstracao } from "./captura.ts";
 import { dispositivoPelaChave } from "./leis.ts";
 
@@ -252,6 +253,8 @@ interface Contexto extends DepsDoAcervo {
   pedidosExternos: number;
   /** A mesma lei citada várias vezes, inclusive uma que não existe, é consultada uma vez só. */
   normas: Map<string, typeof acervoNormas.$inferSelect | null | "fora">;
+  /** O dia da verificação (AAAA-MM-DD): a versão em vigor e o prazo da mudança recente contam a partir dele. */
+  hoje: string;
 }
 
 const INTERVALO_DO_BNP_MS = 1000;
@@ -333,16 +336,62 @@ async function nomeDaNorma(ctx: Contexto, sigla: string): Promise<string> {
   return n ? (n.apelido ?? n.nome) : sigla;
 }
 
+/**
+ * Redação que começou a valer há menos que isto deixa o selo com ressalva: peças
+ * em andamento podem ter sido escritas sob a anterior. Mudanças mais antigas só
+ * aparecem no motivo, senão quase todo artigo alterado viraria ressalva.
+ */
+const MESES_DE_REDACAO_RECENTE = 12;
+const SO_A_REDACAO_ATUAL = "A fonte só traz a redação atual, sem as versões anteriores: se o fato for antigo, confira a redação que valia na época.";
+
+/**
+ * A versão datada que valeu antes da atual (que começou em `desde`), lida direto da
+ * tabela, e a frase que diz as duas vigências. `null` se a atual é a primeira guardada.
+ * Só avisa: a versão que se aplica ao caso quem escolhe é o advogado.
+ */
+async function redacaoAnterior(ctx: Contexto, chave: string, desde: string): Promise<{ desde: string; texto: string } | null> {
+  const [anterior] = await ctx.db
+    .select({ desde: acervoDispositivos.vigenteDesde, ate: acervoDispositivos.vigenteAte })
+    .from(acervoDispositivos)
+    .where(and(eq(acervoDispositivos.chave, chave), eq(acervoDispositivos.soRedacaoAtual, false), isNotNull(acervoDispositivos.vigenteDesde), lt(acervoDispositivos.vigenteDesde, desde)))
+    .orderBy(desc(acervoDispositivos.vigenteDesde))
+    .limit(1);
+  if (!anterior?.desde) return null;
+  const ate = anterior.ate ?? somarDias(desde, -1);
+  return { desde, texto: `A redação atual vale desde ${formatarDia(desde)}; a anterior valeu de ${formatarDia(anterior.desde)} a ${formatarDia(ate)}.` };
+}
+
+/**
+ * A redação em vigor em `data` é diferente da de `hoje`? Compara o texto das duas
+ * versões guardadas. `null` quando não dá para saber: o dispositivo não está na
+ * tabela, não havia versão na data, ou a fonte só traz a redação atual.
+ */
+export async function redacaoDiferenteNaData(db: Database, chave: string, data: string, hoje: string = hojeEm()): Promise<boolean | null> {
+  const atual = await dispositivoPelaChave(db, chave, hoje);
+  if (!atual || atual.vigencia.soRedacaoAtual) return null;
+  const naData = await dispositivoPelaChave(db, chave, data);
+  if (!naData || naData.vigencia.soRedacaoAtual) return null;
+  return naData.texto !== atual.texto;
+}
+
 async function dispositivo(ctx: Contexto, c: Citacao): Promise<Omit<CitacaoVerificada, "chave" | "trecho" | "inicio">> {
   const [, sigla, id] = c.chave.split(":") as [string, string, string];
   // Código revogado citado pelo ano antigo: o artigo não corresponde ao do código atual.
   if (sigla === "CPC-1973") return { selo: "com_ressalva", motivo: "Código de Processo Civil de 1973, revogado pelo CPC/2015: confira o artigo correspondente no código atual.", texto: null, fonte: null };
   if (sigla === "CC-1916") return { selo: "com_ressalva", motivo: "Código Civil de 1916, revogado pelo CC/2002: confira o artigo correspondente no código atual.", texto: null, fonte: null };
-  const guardado = await dispositivoPelaChave(ctx.db, c.chave);
+  const guardado = await dispositivoPelaChave(ctx.db, c.chave, ctx.hoje);
   if (guardado) {
     const fonte = { nome: FONTES.normas_leg, url: guardado.fonte.url, capturadoEm: guardado.fonte.capturadoEm };
     if (guardado.revogado) return { selo: "com_ressalva", motivo: guardado.vigencia.desde ? `Revogado em ${formatarDia(guardado.vigencia.desde)}.` : "Revogado.", texto: guardado.texto, fonte };
-    return { selo: "verificada", motivo: `Em vigor no texto compilado do ${await nomeDaNorma(ctx, sigla)}.`, texto: guardado.texto, fonte };
+    const emVigor = `Em vigor no texto compilado do ${await nomeDaNorma(ctx, sigla)}.`;
+    // O texto compilado não tem as versões antigas: a encerrada ali tem a data da cópia, não a da lei.
+    if (guardado.vigencia.soRedacaoAtual) return { selo: "verificada", motivo: `${emVigor} ${SO_A_REDACAO_ATUAL}`, texto: guardado.texto, fonte };
+    const mudanca = guardado.vigencia.desde ? await redacaoAnterior(ctx, c.chave, guardado.vigencia.desde) : null;
+    if (!mudanca) return { selo: "verificada", motivo: emVigor, texto: guardado.texto, fonte };
+    // Mudança recente: uma peça em andamento pode ter sido escrita sob a redação anterior.
+    const recente = mudanca.desde > somarMeses(ctx.hoje, -MESES_DE_REDACAO_RECENTE);
+    if (recente) return { selo: "com_ressalva", motivo: `${emVigor} ${mudanca.texto} A mudança tem menos de ${MESES_DE_REDACAO_RECENTE} meses: confira qual redação se aplica à data do fato.`, texto: guardado.texto, fonte };
+    return { selo: "verificada", motivo: `${emVigor} ${mudanca.texto}`, texto: guardado.texto, fonte };
   }
   // Fora da tabela de dispositivos: a norma inteira, guardada ou baixada sob demanda.
   const n = await norma(ctx, sigla);
@@ -373,10 +422,10 @@ async function conferir(ctx: Contexto, c: Citacao): Promise<Omit<CitacaoVerifica
 /**
  * Todas as citações do texto, cada uma com o selo, o motivo e a fonte. Com
  * `soAcervo`, confere só no que já está guardado, sem ir às fontes (a resposta
- * do Perguntar não espera download).
+ * do Perguntar não espera download). `hoje` fixa o dia da verificação (padrão: hoje).
  */
-export async function verificarCitacoes(deps: DepsDoAcervo, organizationId: string, texto: string, opcoes: { soAcervo?: boolean } = {}): Promise<CitacaoVerificada[]> {
-  const ctx: Contexto = { ...deps, soAcervo: opcoes.soAcervo || (await ehDemonstracao(deps.db, organizationId)), ultimoNoBnp: 0, pedidosExternos: 0, normas: new Map() };
+export async function verificarCitacoes(deps: DepsDoAcervo, organizationId: string, texto: string, opcoes: { soAcervo?: boolean; hoje?: string } = {}): Promise<CitacaoVerificada[]> {
+  const ctx: Contexto = { ...deps, soAcervo: opcoes.soAcervo || (await ehDemonstracao(deps.db, organizationId)), ultimoNoBnp: 0, pedidosExternos: 0, normas: new Map(), hoje: opcoes.hoje ?? hojeEm() };
   const saida: CitacaoVerificada[] = [];
   // Uma por vez: as fontes pedem calma, e a mesma lei citada duas vezes é baixada uma só.
   for (const c of extrairCitacoes(texto)) saida.push({ chave: c.chave, trecho: c.trecho, inicio: c.inicio, ...(await conferir(ctx, c)) });
