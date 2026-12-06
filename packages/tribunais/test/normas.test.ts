@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { acharDispositivo, baixarNorma, ErroNormas, lerNorma, urnDaNorma } from "../src/index.ts";
+import { acharDispositivo, baixarNorma, baixarTextoCompilado, ErroNormas, lerNorma, separarArtigos, textoCompilado, urnDaNorma, versoesDaNorma } from "../src/index.ts";
 
 const URN_CPC = "urn:lex:br:federal:lei:2015-03-16;13105";
 const no = (sufixo: string, extra: Record<string, unknown> = {}) => ({ "@type": "Legislation", legislationIdentifier: `${URN_CPC}!${sufixo}`, "@id": `https://normas.leg.br/?urn=${URN_CPC}!${sufixo}`, ...extra });
@@ -78,5 +78,182 @@ describe("legislação pelo normas.leg.br", () => {
 
   test("fonte fora do ar: erro", async () => {
     await expect(baixarNorma(URN_CPC, { fetch: (async () => new Response("", { status: 502 })) as unknown as typeof fetch })).rejects.toBeInstanceOf(ErroNormas);
+  });
+});
+
+/**
+ * Fixtures do normas.leg.br (CC BY 4.0), baixadas em 06/12/2026 e cortadas:
+ * - normas-cpc.json: o JSON do CPC com só seis artigos (12, 53, 85, 246, 1.003 e 1.060), parte deles pela metade;
+ * - normas-cdc.json: o JSON do CDC sem o `mentions` e o `@reverse` (a norma vem sem texto por dispositivo);
+ * - normas-cdc-compilado.html: o texto compilado do CDC sem imagens nem estilos, inteiro até o art. 14,
+ *   do art. 15 ao 109 só o caput, e do art. 110 ao fim inteiro (com os trechos citados de outra lei).
+ */
+const fixture = (nome: string) => Bun.file(new URL(`./fixtures/${nome}`, import.meta.url));
+
+describe("as versões datadas de cada dispositivo (CF, CPC e CC)", () => {
+  test("cada versão com o texto e a vigência, pela chave da citação", async () => {
+    const versoes = versoesDaNorma(await fixture("normas-cpc.json").json());
+    const artigos = new Set(versoes.map((v) => v.dispositivo.split("_")[0]));
+    expect([...artigos].sort()).toEqual(["art1003", "art1060", "art12", "art246", "art53", "art85"]);
+    expect(versoes.filter((v) => v.dispositivo === "art1003_par6")).toEqual([
+      {
+        dispositivo: "art1003_par6",
+        texto: "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso.",
+        revogado: false,
+        desde: "2015-03-16",
+        ate: "2024-07-29",
+        url: `https://normas.leg.br/?urn=${URN_CPC}!art1003_par6`,
+      },
+      {
+        dispositivo: "art1003_par6",
+        texto:
+          "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso, e, se não o fizer, o tribunal determinará a correção do vício formal, ou poderá desconsiderá-lo caso a informação já conste do processo eletrônico.",
+        revogado: false,
+        desde: "2024-07-30",
+        ate: null,
+        url: `https://normas.leg.br/?urn=${URN_CPC}!art1003_par6`,
+      },
+    ]);
+  });
+
+  test("caput sem o '_cpt', revogação com a data, letra do artigo como a citação escreve e nada do texto de outra lei", async () => {
+    const versoes = versoesDaNorma(await fixture("normas-cpc.json").json());
+    const de = (id: string) => versoes.filter((v) => v.dispositivo === id);
+    expect(de("art12").map((v) => [v.desde, v.ate])).toEqual([
+      ["2015-03-16", "2016-02-03"],
+      ["2016-02-04", null],
+    ]);
+    expect(de("art246_inc1").at(-1)).toMatchObject({ texto: "(Revogado)", revogado: true, desde: "2021-08-26", ate: null });
+    expect(de("art53_inc1_ali4")[0]!.texto).toStartWith("de domicílio da vítima de violência doméstica e familiar");
+    expect(de("art85_par6-A")[0]).toMatchObject({ desde: "2022-06-02", ate: null });
+    expect(de("art1060")[0]!.texto).not.toContain("<");
+    // O art. 1.060 altera outra lei: o texto dela, citado dentro do artigo, não é dispositivo do CPC.
+    expect(versoes.some((v) => /_(alt|omi)\d/.test(v.dispositivo))).toBe(false);
+    expect(versoes.every((v) => /^art\d/.test(v.dispositivo))).toBe(true);
+  });
+
+  test("o mesmo dispositivo em dois nós (medida provisória e depois lei) vira uma lista só, sem duas versões na mesma data", () => {
+    const urn = "urn:lex:br:federal:lei:2002-01-10;10406";
+    const no = (sufixo: string, workExample: unknown[]) => ({ legislationIdentifier: `${urn}!${sufixo}`, "@id": `https://normas.leg.br/?urn=${urn}!art50_par1`, workExample });
+    const versoes = versoesDaNorma({
+      legislationIdentifier: urn,
+      name: "Lei nº 10.406 de 10/01/2002",
+      hasPart: [
+        no("art50_par1,mpv-881-2019-04-30", [
+          { legislationType: "Insertion_Version", legislationDate: "2019-04-30", temporalCoverage: "2019-04-30/2019-09-19", text: "Texto da medida provisória." },
+          { legislationType: "Suppression_Version", legislationDate: "2019-09-20", text: "(Suprimido)" },
+        ]),
+        no("art50_par1,lei-13874-2019-09-20", [{ legislationType: "Insertion_Version", legislationDate: "2019-09-20", text: "Texto da lei." }]),
+      ],
+    });
+    expect(versoes.map((v) => [v.dispositivo, v.desde, v.ate, v.texto])).toEqual([
+      ["art50_par1", "2019-04-30", "2019-09-19", "Texto da medida provisória."],
+      ["art50_par1", "2019-09-20", null, "Texto da lei."],
+    ]);
+  });
+});
+
+describe("o texto compilado (CDC, CLT, CP, CPP, CTN, LINDB, Lei 9.099/1995 e Lei 8.213/1991)", () => {
+  const URL_CDC = "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078";
+
+  test("o endereço do texto compilado em vigor, pelo caminho público do portal", async () => {
+    expect(textoCompilado(await fixture("normas-cdc.json").json())).toBe("https://normas.leg.br/api/public/binario/1cc33b77-e5a0-4723-b7fa-ec501fd65c46/texto");
+    // A LINDB e a Lei 9.099 vêm sem o tipo; a CF traz também as traduções.
+    const encoding = [
+      { version: "Original", contentUrl: "https://normas.leg.br/api/binario/a/texto" },
+      { version: "Current", additionalType: "CompilacaoMonoVigenteTraduzida", contentUrl: "https://normas.leg.br/api/binario/b/texto" },
+      { version: "Current", contentUrl: "https://normas.leg.br/api/binario/c/texto" },
+    ];
+    expect(textoCompilado({ encoding })).toBe("https://normas.leg.br/api/public/binario/c/texto");
+    expect(textoCompilado({ encoding: encoding.slice(0, 2) })).toBeNull();
+  });
+
+  test("os artigos do CDC, cada dispositivo pela chave da citação, só com a redação atual", async () => {
+    const { artigos, dispositivos } = separarArtigos(await fixture("normas-cdc-compilado.html").text(), { url: URL_CDC, minimoDeArtigos: 119 });
+    expect(artigos).toBe(119);
+    const texto = (id: string) => dispositivos.find((d) => d.dispositivo === id)?.texto;
+    expect(texto("art2")).toBe("Consumidor é toda pessoa física ou jurídica que adquire ou utiliza produto ou serviço como destinatário final.");
+    expect(texto("art2_par1u")).toBe("Equipara-se a consumidor a coletividade de pessoas, ainda que indetermináveis, que haja intervindo nas relações de consumo.");
+    expect(texto("art3_par1")).toBe("Produto é qualquer bem, móvel ou imóvel, material ou imaterial.");
+    expect(texto("art4_inc2_ali1")).toBe("por iniciativa direta;");
+    expect(texto("art6_inc8")).toBe(
+      "a facilitação da defesa de seus direitos, inclusive com a inversão do ônus da prova, a seu favor, no processo civil, quando, a critério do juiz, for verossímil a alegação ou quando for ele hipossuficiente, segundo as regras ordinárias de experiências;",
+    );
+    // Seguido de título de capítulo: o título não gruda no texto.
+    expect(texto("art7_par1u")).toBe("Tendo mais de um autor a ofensa, todos responderão solidariamente pela reparação dos danos previstos nas normas de consumo.");
+    expect(texto("art11-A")).toBe("(VETADO na Lei nº 13.425, de 30/3/2017)");
+    expect(texto("art54-G")).toStartWith("Sem prejuízo do disposto no art. 39 deste Código");
+    // O último artigo, antes do local, da data e das assinaturas.
+    expect(texto("art119")).toBe("Revogam-se as disposições em contrário.");
+    // O art. 114 cita o art. 15 de outra lei: a citação fica no texto dele, não vira o art. 15 do CDC.
+    expect(texto("art114")).toContain('"Art. 15. Decorridos sessenta dias');
+    expect(texto("art15")).toBe("(VETADO).");
+    expect(dispositivos.every((d) => d.desde === null && d.ate === null && d.url === URL_CDC)).toBe(true);
+    expect(new Set(dispositivos.map((d) => d.dispositivo)).size).toBe(dispositivos.length);
+  });
+
+  const html = (...paragrafos: string[]) => `<html><body>${paragrafos.map((p) => `<p>${p}</p>`).join("")}</body></html>`;
+
+  test("o decreto que aprova o código vem antes; artigos revogados em bloco; o 'l' no lugar do 1", () => {
+    const clt = html(
+      "DECRETO-LEI Nº 5.452, DE 1º DE MAIO DE 1943",
+      "Art. 1º Fica aprovada a Consolidação das Leis do Trabalho, que a este decreto-lei acompanha.",
+      "Art. 2º O presente decreto-lei entrará em vigor em 10 de novembro de 1943.",
+      "CONSOLIDAÇÃO DAS LEIS DO TRABALHO",
+      "Art. 1º Esta Consolidação estatui as normas que regulam as relações individuais e coletivas de trabalho.",
+      "Art. 2º Considera-se empregador a empresa.",
+      "§ 1º Equiparam-se ao empregador os profissionais liberais.",
+      "§ 2º-A (Revogado pela Lei nº 13.467, de 13/7/2017)",
+      "Arts. 3 a 5. (Revogados pelo Decreto-Lei nº 926, de 10/10/1969)",
+      "Art. 6º Não se distingue entre o trabalho realizado no estabelecimento do empregador e o executado no domicílio do empregado:",
+      "XI-A - inciso com letra.",
+      "Seção II",
+      "Art. 7º Artigo sete.",
+      "Art. 7º-A. Artigo com letra.",
+      // Como o CP escreve os incluídos entre o 359-M e o 359-N.
+      "Art. 7º-A-A. Artigo com duas letras.",
+      "Art. 8º Oito.",
+      "Art. 9º Nove.",
+      "Art. l0. Artigo com o número digitado errado.",
+    );
+    const { artigos, dispositivos } = separarArtigos(clt, { url: "u", minimoDeArtigos: 10 });
+    expect(artigos).toBe(10);
+    const de = (id: string) => dispositivos.find((d) => d.dispositivo === id);
+    expect(de("art1")?.texto).toBe("Esta Consolidação estatui as normas que regulam as relações individuais e coletivas de trabalho.");
+    expect(de("art2_par2-A")).toMatchObject({ texto: "(Revogado pela Lei nº 13.467, de 13/7/2017)", revogado: true });
+    expect([3, 4, 5].map((n) => de(`art${n}`))).toEqual(
+      [3, 4, 5].map((n) => ({ dispositivo: `art${n}`, texto: "(Revogados pelo Decreto-Lei nº 926, de 10/10/1969)", revogado: true, desde: null, ate: null, url: "u" })),
+    );
+    expect(de("art6_inc11-A")?.texto).toBe("inciso com letra.");
+    expect(de("art7-A")?.texto).toBe("Artigo com letra.");
+    expect(de("art7-A-A")?.texto).toBe("Artigo com duas letras.");
+    expect(de("art10")?.texto).toBe("Artigo com o número digitado errado.");
+  });
+
+  test("separação incoerente: erro, para a norma não entrar pela metade", () => {
+    const separar = (minimo: number, ...p: string[]) => () => separarArtigos(html(...p), { url: "u", minimoDeArtigos: minimo });
+    // Pulou um artigo.
+    expect(separar(3, "Art. 1º Um.", "Art. 3º Três.")).toThrow(ErroNormas);
+    // O mesmo artigo duas vezes.
+    expect(separar(2, "Art. 1º Um.", "Art. 2º Dois.", "Art. 2º Dois de novo.")).toThrow(ErroNormas);
+    // O mesmo artigo com letra duas vezes (a Lei 8.213/1991 traz dois arts. 73-A, de leis diferentes).
+    expect(separar(2, "Art. 1º Um.", "Art. 1º-A. Um-A.", "Art. 1º-A. (Vide Lei nº 15.371, de 31/3/2026)", "Art. 2º Dois.")).toThrow(ErroNormas);
+    // Recomeçou do 1 depois de muitos artigos: não é o decreto que aprova o código.
+    expect(separar(2, "Art. 1º Um.", "Art. 2º Dois.", "Art. 3º Três.", "Art. 4º Quatro.", "Art. 1º Um de novo.", "Art. 2º Dois de novo.")).toThrow(ErroNormas);
+    // Menos artigos do que a fonte tinha na conferência: texto cortado.
+    expect(separar(119, "Art. 1º Um.", "Art. 2º Dois.")).toThrow(ErroNormas);
+    // Citação aberta que não fecha.
+    expect(separar(1, "Art. 1º Dê-se a seguinte redação:", '"Art. 5º Texto citado.', "Art. 2º Dois.")).toThrow(ErroNormas);
+  });
+
+  test("baixa o texto compilado; fonte fora do ar é erro", async () => {
+    const pedidos: string[] = [];
+    const fetchFalso = (async (url: string) => {
+      pedidos.push(String(url));
+      return new Response("<html></html>");
+    }) as unknown as typeof fetch;
+    expect(await baixarTextoCompilado("https://normas.leg.br/api/public/binario/c/texto", { fetch: fetchFalso })).toBe("<html></html>");
+    expect(pedidos).toEqual(["https://normas.leg.br/api/public/binario/c/texto"]);
+    await expect(baixarTextoCompilado("https://normas.leg.br/x", { fetch: (async () => new Response("", { status: 404 })) as unknown as typeof fetch })).rejects.toBeInstanceOf(ErroNormas);
   });
 });

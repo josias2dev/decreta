@@ -1,0 +1,101 @@
+{
+ "@type": "Legislation",
+ "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
+ "legislationIdentifier": "urn:lex:br:federal:lei:1990-09-11;8078",
+ "name": "Lei nº 8.078 de 11/09/1990",
+ "alternateName": [
+  "LEI-8078-1990-09-11",
+  "Código de Proteção e Defesa do Consumidor (CPDC)",
+  "Código de Defesa do Consumidor (1990) (CDC)"
+ ],
+ "legislationDate": "1990-09-11",
+ "license": "https://creativecommons.org/licenses/by/4.0/",
+ "encoding": [
+  {
+   "@type": "LegislationObject",
+   "inLanguage": "pt",
+   "version": "Original",
+   "encodesCreativeWork": {
+    "@type": "Legislation",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@1990-09-11~texto;pt"
+   },
+   "datePublished": "1990-09-12",
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "contentUrl": "https://normas.leg.br/api/binario/ee69dc6b-466d-4d5f-aad1-f861c8e97227/texto",
+   "additionalType": "PublicacaoOriginal",
+   "isBasedOn": {
+    "contentUrl": null,
+    "@type": "LegislationObject",
+    "name": "Publicação Original [Lei nº 8.078 de 11/09/1990]  [Diário Oficial da União - Suplemento  de 12/09/1990] (p. 1, col. 1)",
+    "legislationLegalVersion": "OfficialLegalValue",
+    "isPartOf": {
+     "@type": "PublicationVolume",
+     "name": "Diário Oficial da União - Edição de 1990-09-12"
+    },
+    "version": "Original"
+   },
+   "name": "Publicação Original [Lei nº 8.078 de 11/09/1990]  [Diário Oficial da União - Suplemento  de 12/09/1990] (p. 1, col. 1)",
+   "publisher": {
+    "@type": "GovernmentOrganization",
+    "@id": "https://www.congressonacional.leg.br/"
+   },
+   "legislationLegalValue": "UnofficialLegalValue",
+   "encodingFormat": "http://www.iana.org/assignments/media-types/text/html",
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@1990-09-11~texto;pt$text-html"
+  },
+  {
+   "@type": "LegislationObject",
+   "inLanguage": "pt",
+   "version": "Intermediate",
+   "encodesCreativeWork": {
+    "@type": "Legislation",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@2007-01-10~texto;pt"
+   },
+   "datePublished": "2007-01-10",
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "contentUrl": "https://normas.leg.br/api/binario/89a65b92-cdbf-4e2f-9556-dd7dcef70291/texto",
+   "additionalType": "Retificacao",
+   "isBasedOn": {
+    "contentUrl": "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=1&pagina=1&data=10/01/2007",
+    "@type": "LegislationObject",
+    "name": "Retificação [Lei nº 8.078 de 11/09/1990] (Seq. 1) [Diário Oficial da União  de 10/01/2007] (p. 1, col. 1)",
+    "legislationLegalVersion": "OfficialLegalValue",
+    "isPartOf": {
+     "volumeNumber": "1",
+     "@type": "PublicationVolume",
+     "pageStart": "1",
+     "name": "Diário Oficial da União - Edição de 10/01/2007"
+    },
+    "version": "Original"
+   },
+   "name": "Retificação [Lei nº 8.078 de 11/09/1990] (Seq. 1) [Diário Oficial da União  de 10/01/2007] (p. 1, col. 1)",
+   "publisher": {
+    "@type": "GovernmentOrganization",
+    "@id": "https://www.congressonacional.leg.br/"
+   },
+   "legislationLegalValue": "UnofficialLegalValue",
+   "encodingFormat": "http://www.iana.org/assignments/media-types/text/html",
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@2007-01-10~texto;pt$text-html"
+  },
+  {
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "contentUrl": "https://normas.leg.br/api/binario/1cc33b77-e5a0-4723-b7fa-ec501fd65c46/texto",
+   "additionalType": "CompilacaoMonoVigenteNaCD",
+   "@type": "LegislationObject",
+   "name": "Compilação Monovigente na CD [Lei nº 8.078 de 11/09/1990] ",
+   "inLanguage": "pt",
+   "publisher": {
+    "@type": "GovernmentOrganization",
+    "@id": "https://www.congressonacional.leg.br/"
+   },
+   "legislationLegalValue": "UnofficialLegalValue",
+   "encodingFormat": "http://www.iana.org/assignments/media-types/text/html",
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@versao.atualizada~texto;pt$text-html",
+   "version": "Current",
+   "encodesCreativeWork": {
+    "@type": "Legislation",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078@versao.atualizada~texto;pt"
+   }
+  }
+ ]
+}

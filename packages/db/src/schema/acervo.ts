@@ -6,7 +6,7 @@
  * conferiu fica na peça (`pecas.verificacao`).
  */
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /** Um tema ou precedente, pela chave da citação: "tema:STJ:952", "sumula:STJ:297", "sumula_vinculante:STF:13", "irdr:TJSC:37". */
 export const acervoDocumentos = pgTable(
@@ -52,6 +52,48 @@ export const acervoNormas = pgTable("acervo_normas", {
   atualizadoNaFonte: text("atualizado_na_fonte"),
   capturadoEm: timestamp("capturado_em", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Cada versão de cada dispositivo das leis guardadas (artigo, parágrafo, inciso,
+ * alínea), pesquisável por texto. CF, CPC e CC vêm do normas.leg.br com as versões
+ * datadas; as demais, do texto compilado, que só tem a redação atual: aí a versão
+ * sai sem `vigenteDesde` e com `soRedacaoAtual`.
+ */
+export const acervoDispositivos = pgTable(
+  "acervo_dispositivos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** A chave da citação: "dispositivo:CPC:art1003_par6". */
+    chave: text("chave").notNull(),
+    /** A sigla da citação: "CPC", "LEI-9099-1995". */
+    sigla: text("sigla").notNull(),
+    urn: text("urn").notNull(),
+    /** O dispositivo como a citação escreve: "art1003_par6", "art246_inc1", "art48-A". */
+    dispositivo: text("dispositivo").notNull(),
+    texto: text("texto").notNull(),
+    /** Desde quando esta versão vale; vazio quando a fonte só traz a redação atual. */
+    vigenteDesde: date("vigente_desde", { mode: "string" }),
+    /**
+     * O último dia em que esta versão valeu; vazio enquanto vale. No texto compilado
+     * (sem versões datadas), é a véspera do dia em que o Decreta viu a redação nova, não o dia da lei.
+     */
+    vigenteAte: date("vigente_ate", { mode: "string" }),
+    revogado: boolean("revogado").notNull().default(false),
+    /** A fonte só traz a redação atual (texto compilado): não há versões antigas nem datas. */
+    soRedacaoAtual: boolean("so_redacao_atual").notNull().default(false),
+    url: text("url").notNull(),
+    /** sha256 da chave, do início da vigência e do texto: prova o que o Decreta mostrou. */
+    hash: text("hash").notNull(),
+    /** A última vez que a carga conferiu esta versão na fonte. */
+    capturadoEm: timestamp("capturado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("acervo_dispositivos_chave_idx").on(t.chave),
+    index("acervo_dispositivos_sigla_idx").on(t.sigla),
+    // A busca das leis (`apps/api/src/servicos/leis.ts`): a mesma expressão de `vetorDasLeis`.
+    index("acervo_dispositivos_busca_idx").using("gin", sql`to_tsvector('portuguese', ${t.texto})`),
+  ],
+);
 
 /**
  * As espécies do BNP já carregadas ("STF/RG", "TJSC/IRDR"). A primeira carga de

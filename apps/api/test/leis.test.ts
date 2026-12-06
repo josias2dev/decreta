@@ -1,0 +1,174 @@
+/**
+ * As leis no acervo, dispositivo por dispositivo: a carga (CF, CPC e CC com as
+ * versões datadas; as demais pelo texto compilado, só com a redação atual), a
+ * busca por texto e o dispositivo em vigor numa data. Tudo com o normas.leg.br
+ * de mentira, servindo as fixtures guardadas em packages/tribunais/test/fixtures.
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { extrairCitacoes, hojeEm, somarDias } from "@decreta/core";
+import { createTestDatabase, hasTestDatabase, type TestDatabase } from "@decreta/db/testing";
+import { SLUG_DA_DEMONSTRACAO } from "../src/demonstracao/slug.ts";
+import { createAuth } from "../src/auth.ts";
+import { readEnv } from "../src/env.ts";
+import { criarEscritorio } from "../src/escritorio-novo.ts";
+import { guardarLeisDaTabela, verificarCitacoes } from "../src/servicos/acervo.ts";
+import { buscarNasLeis, dispositivoPelaChave, rotuloDoDispositivo } from "../src/servicos/leis.ts";
+
+const fixture = (nome: string) => Bun.file(new URL(`../../../packages/tribunais/test/fixtures/${nome}`, import.meta.url));
+
+const URN_CPC = "urn:lex:br:federal:lei:2015-03-16;13105";
+const URL_CDC = "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078";
+const TEXTO_COMPILADO_CDC = "https://normas.leg.br/api/public/binario/1cc33b77-e5a0-4723-b7fa-ec501fd65c46/texto";
+const TEXTO_COMPILADO_CLT = "https://normas.leg.br/api/public/binario/clt/texto";
+const ART14_CDC =
+  "O fornecedor de serviços responde, independentemente da existência de culpa, pela reparação dos danos causados aos consumidores por defeitos relativos à prestação dos serviços, bem como por informações insuficientes ou inadequadas sobre sua fruição e riscos.";
+
+/** A CLT com o texto compilado cortado: a contagem de artigos não fecha, e ela fica fora da tabela. */
+const CLT = {
+  legislationIdentifier: "urn:lex:br:federal:decreto.lei:1943-05-01;5452",
+  name: "Decreto-Lei nº 5.452 de 01/05/1943",
+  alternateName: ["DEL-5452-1943-05-01", "Consolidação das Leis do Trabalho"],
+  encoding: [{ version: "Current", additionalType: "CompilacaoMonoVigenteNaCD", contentUrl: "https://normas.leg.br/api/binario/clt/texto" }],
+};
+const CLT_CORTADA = "<html><body><p>Art. 1º Esta Consolidação estatui as normas.</p><p>Art. 3º Considera-se empregado toda pessoa física.</p></body></html>";
+
+describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositivo", () => {
+  let t: TestDatabase;
+  let cpc: any;
+  let cdc: unknown;
+  let cdcCompilado = "";
+  const pedidos: string[] = [];
+  const avisos: { msg: string; extra?: Record<string, unknown> }[] = [];
+  const log = (msg: string, extra?: Record<string, unknown>) => void avisos.push({ msg, extra });
+  const fetch = (async (url: string) => {
+    const u = decodeURIComponent(String(url));
+    pedidos.push(u);
+    if (u === TEXTO_COMPILADO_CDC) return new Response(cdcCompilado);
+    if (u === TEXTO_COMPILADO_CLT) return new Response(CLT_CORTADA);
+    if (u.includes("13105")) return Response.json(cpc);
+    if (u.includes("8078")) return Response.json(cdc);
+    if (u.includes("5452")) return Response.json(CLT);
+    return Response.json({ urn: "?" });
+  }) as unknown as typeof globalThis.fetch;
+  const linhas = async (chave: string): Promise<Record<string, unknown>[]> => [...(await t.owner`select texto, vigente_desde::text as desde, vigente_ate::text as ate, revogado, so_redacao_atual from acervo_dispositivos where chave = ${chave} order by vigente_desde nulls first, vigente_ate nulls last`)];
+  const total = async () => Number((await t.owner`select count(*) from acervo_dispositivos`)[0]!.count);
+
+  beforeAll(async () => {
+    t = await createTestDatabase();
+    cpc = await fixture("normas-cpc.json").json();
+    cdc = await fixture("normas-cdc.json").json();
+    cdcCompilado = await fixture("normas-cdc-compilado.html").text();
+  }, 60_000);
+
+  afterAll(async () => {
+    await t?.drop();
+  });
+
+  test("a carga guarda cada versão: as datadas do CPC e a redação atual do CDC; a CLT que não fecha a contagem fica de fora", async () => {
+    // CPC, CDC e CLT existem na fonte; as outras leis da lista, não (o normas de mentira não conhece).
+    expect(await guardarLeisDaTabela({ db: t.db, fetch, log })).toEqual({ leis: 3 });
+    expect(await linhas("dispositivo:CPC:art1003_par6")).toEqual([
+      { texto: "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso.", desde: "2015-03-16", ate: "2024-07-29", revogado: false, so_redacao_atual: false },
+      { texto: expect.stringContaining("O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso, e, se não o fizer"), desde: "2024-07-30", ate: null, revogado: false, so_redacao_atual: false },
+    ]);
+    expect(await linhas("dispositivo:CPC:art246_inc1")).toMatchObject([{ texto: "pelo correio;" }, { texto: "(Revogado)", desde: "2021-08-26", revogado: true }]);
+    expect(await linhas("dispositivo:CDC:art14")).toEqual([{ texto: ART14_CDC, desde: null, ate: null, revogado: false, so_redacao_atual: true }]);
+    expect(await linhas("dispositivo:CDC:art6_inc8")).toHaveLength(1);
+    // A CLT: a norma está no acervo, mas nenhum dispositivo dela, e o motivo fica no log.
+    expect(Number((await t.owner`select count(*) from acervo_dispositivos where sigla = 'CLT'`)[0]!.count)).toBe(0);
+    expect(avisos.find((a) => a.extra?.sigla === "CLT")?.extra?.erro).toContain("Separação dos artigos incoerente");
+  });
+
+  test("rodar de novo não duplica nada", async () => {
+    const antes = await total();
+    expect(antes).toBeGreaterThan(200);
+    await guardarLeisDaTabela({ db: t.db, fetch, log });
+    expect(await total()).toBe(antes);
+  });
+
+  test("a busca acha pelo texto, só a versão em vigor, com o rótulo montado pelo servidor", async () => {
+    const achados = await buscarNasLeis(t.db, { termos: "feriado local na interposição do recurso" });
+    expect(achados[0]).toEqual({
+      chave: "dispositivo:CPC:art1003_par6",
+      rotulo: "art. 1.003, § 6º, do CPC",
+      texto: expect.stringContaining("o tribunal determinará a correção do vício formal"),
+      revogado: false,
+      vigencia: { desde: "2024-07-30", ate: null, soRedacaoAtual: false },
+      fonte: { nome: "normas.leg.br (Congresso Nacional)", url: `https://normas.leg.br/?urn=${URN_CPC}!art1003_par6`, capturadoEm: expect.any(String) },
+    });
+    expect(achados.filter((a) => a.chave === "dispositivo:CPC:art1003_par6")).toHaveLength(1);
+
+    const doCdc = await buscarNasLeis(t.db, { termos: "fornecedor de serviços responde pela reparação dos danos", sigla: "CDC", limite: 3 });
+    expect(doCdc.length).toBeLessThanOrEqual(3);
+    expect(doCdc.every((a) => a.chave.startsWith("dispositivo:CDC:"))).toBe(true);
+    expect(doCdc[0]).toMatchObject({ chave: "dispositivo:CDC:art14", rotulo: "art. 14 do CDC", vigencia: { desde: null, ate: null, soRedacaoAtual: true }, fonte: { url: URL_CDC } });
+    expect(await buscarNasLeis(t.db, { termos: "de a o" })).toEqual([]);
+  });
+
+  test("o rótulo volta para a mesma chave pelo extrator de citações", () => {
+    for (const chave of ["dispositivo:CPC:art1003_par6", "dispositivo:CDC:art6_inc8", "dispositivo:CDC:art2_par1u", "dispositivo:CC:art48-A", "dispositivo:CF:art5_inc35", "dispositivo:LEI-9099-1995:art3_par1_inc2"]) {
+      expect(extrairCitacoes(rotuloDoDispositivo(chave))[0]?.chave).toBe(chave);
+    }
+    expect(rotuloDoDispositivo("dispositivo:CDC:art4_inc2_ali1")).toBe("art. 4º, II, a, do CDC");
+    expect(rotuloDoDispositivo("dispositivo:LEI-9099-1995:art3")).toBe("art. 3º da Lei nº 9.099/1995");
+  });
+
+  test("o dispositivo pela chave, na versão em vigor na data (hoje, se não disser)", async () => {
+    expect((await dispositivoPelaChave(t.db, "dispositivo:CPC:art1003_par6", "2020-01-10"))?.texto).toBe("O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso.");
+    expect(await dispositivoPelaChave(t.db, "dispositivo:CPC:art1003_par6", "2024-07-29")).toMatchObject({ vigencia: { desde: "2015-03-16", ate: "2024-07-29" } });
+    expect(await dispositivoPelaChave(t.db, "dispositivo:CPC:art1003_par6")).toMatchObject({ vigencia: { desde: "2024-07-30", ate: null } });
+    // Antes de a lei existir, não há versão.
+    expect(await dispositivoPelaChave(t.db, "dispositivo:CPC:art1003_par6", "2010-01-01")).toBeNull();
+    // Só a redação atual: serve para qualquer data, e diz que é só a atual.
+    expect(await dispositivoPelaChave(t.db, "dispositivo:CDC:art14", "1995-01-01")).toMatchObject({ texto: ART14_CDC, vigencia: { soRedacaoAtual: true } });
+    expect(await dispositivoPelaChave(t.db, "dispositivo:CDC:art999")).toBeNull();
+  });
+
+  test("a verificação lê da tabela: o CDC sai verificado na demonstração, sem ir à fonte", async () => {
+    const env = readEnv({ DATABASE_URL: "postgres://unused@localhost/unused", BETTER_AUTH_SECRET: "x".repeat(64), BETTER_AUTH_URL: "http://localhost:8787" });
+    const { organizationId } = await criarEscritorio(t.db, createAuth(t.db, env), {
+      nome: "Escritório de demonstração",
+      slug: SLUG_DA_DEMONSTRACAO,
+      dono: { email: "demo@decreta.local", nome: "Sócia da Demonstração", senha: "senha-bem-longa-123", cargo: "Advogada", oabNumero: "1.234", oabUf: "SC" },
+    });
+    const antes = pedidos.length;
+    const citacoes = await verificarCitacoes({ db: t.db, fetch }, organizationId, "O art. 14 do CDC, o art. 6º, VIII, do CDC, o art. 1.003, § 6º, do CPC e o art. 246, I, do CPC.");
+    expect(pedidos.length).toBe(antes);
+    expect(citacoes.map((c) => [c.trecho, c.selo, c.motivo])).toEqual([
+      ["art. 14 do CDC", "verificada", "Em vigor no texto compilado do Código de Proteção e Defesa do Consumidor (CPDC)."],
+      ["art. 6º, VIII, do CDC", "verificada", "Em vigor no texto compilado do Código de Proteção e Defesa do Consumidor (CPDC)."],
+      ["art. 1.003, § 6º, do CPC", "verificada", "Em vigor no texto compilado do Código de Processo Civil (2015) (CPC)."],
+      ["art. 246, I, do CPC", "com_ressalva", "Revogado em 26/08/2021."],
+    ]);
+    expect(citacoes[0]).toMatchObject({ texto: ART14_CDC, fonte: { nome: "normas.leg.br (Congresso Nacional)", url: URL_CDC } });
+    expect(citacoes[2]!.texto).toContain("o tribunal determinará a correção do vício formal");
+  });
+
+  test("artigo alterado vira versão nova: com a data no CPC; no CDC, a anterior se encerra na véspera da cópia", async () => {
+    // O normas.leg.br passa a trazer uma terceira redação do art. 1.003, § 6º, do CPC.
+    const par6 = [cpc.hasPart].flat().flatMap(function achar(no: any): any[] {
+      return String(no.legislationIdentifier).endsWith("!art1003_par6") ? [no] : [no.hasPart ?? []].flat().flatMap(achar);
+    })[0];
+    par6.workExample[1].temporalCoverage = "2024-07-30/2026-11-30";
+    par6.workExample.push({ legislationType: "Text_Change_Version", legislationDate: "2026-12-01", text: "O recorrente comprovará o feriado local por qualquer meio idôneo." });
+    // E o texto compilado do CDC traz o art. 14 com outra redação.
+    cdcCompilado = cdcCompilado.replace(ART14_CDC, "O fornecedor de serviços responde pelos danos, com nova redação.");
+    const antes = await total();
+    await guardarLeisDaTabela({ db: t.db, fetch, log });
+    expect(await total()).toBe(antes + 2);
+    expect((await linhas("dispositivo:CPC:art1003_par6")).map((l: any) => [l.desde, l.ate])).toEqual([
+      ["2015-03-16", "2024-07-29"],
+      ["2024-07-30", "2026-11-30"],
+      ["2026-12-01", null],
+    ]);
+    expect(await linhas("dispositivo:CDC:art14")).toEqual([
+      { texto: ART14_CDC, desde: null, ate: somarDias(hojeEm(), -1), revogado: false, so_redacao_atual: true },
+      { texto: "O fornecedor de serviços responde pelos danos, com nova redação.", desde: null, ate: null, revogado: false, so_redacao_atual: true },
+    ]);
+    // Rodar de novo, de novo não duplica; a busca e a verificação passam à redação nova.
+    await guardarLeisDaTabela({ db: t.db, fetch, log });
+    expect(await total()).toBe(antes + 2);
+    expect((await dispositivoPelaChave(t.db, "dispositivo:CDC:art14"))?.texto).toBe("O fornecedor de serviços responde pelos danos, com nova redação.");
+    expect((await buscarNasLeis(t.db, { termos: "fornecedor serviços responde danos", sigla: "CDC" })).filter((a) => a.chave === "dispositivo:CDC:art14")).toHaveLength(1);
+  });
+});

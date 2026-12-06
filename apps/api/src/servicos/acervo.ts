@@ -9,11 +9,23 @@
  * ficam guardados. A demonstração nunca vai às fontes: confere só no acervo.
  */
 import { createHash } from "node:crypto";
-import { citacaoDaBaseLegal, extrairCitacoes, formatarDia, type Citacao } from "@decreta/core";
-import { acervoDocumentos, acervoNormas, acervoNovidades, type Database, type DispositivoNoAcervo, type SeloDaCitacao, type VerificacaoDaPeca } from "@decreta/db";
-import { acharDispositivo, baixarNorma, baixarTemasDoStj, buscarNoBnp, urnDaNorma, type NormaDoNormasLeg, type PrecedenteDoBnp } from "@decreta/tribunais";
-import { eq, sql } from "drizzle-orm";
+import { citacaoDaBaseLegal, extrairCitacoes, formatarDia, hojeEm, somarDias, type Citacao } from "@decreta/core";
+import { acervoDispositivos, acervoDocumentos, acervoNormas, acervoNovidades, type Database, type DispositivoNoAcervo, type SeloDaCitacao, type VerificacaoDaPeca } from "@decreta/db";
+import {
+  acharDispositivo,
+  baixarNorma,
+  baixarTemasDoStj,
+  baixarTextoCompilado,
+  buscarNoBnp,
+  separarArtigos,
+  urnDaNorma,
+  type NormaDoNormasLeg,
+  type PrecedenteDoBnp,
+  type VersaoDoDispositivo,
+} from "@decreta/tribunais";
+import { eq, inArray, sql } from "drizzle-orm";
 import { ehDemonstracao } from "./captura.ts";
+import { dispositivoPelaChave } from "./leis.ts";
 
 type Log = (msg: string, extra?: Record<string, unknown>) => void;
 
@@ -88,8 +100,27 @@ async function guardarNorma(db: Database, sigla: string, n: NormaDoNormasLeg) {
     .onConflictDoUpdate({ target: acervoNormas.sigla, set: { ...valores, capturadoEm: new Date() } });
 }
 
-/** As leis que a tabela de base legal cita (`baseLegalDaTabela`). */
-const LEIS_DA_TABELA = ["CPC", "CLT", "LEI-9099-1995"];
+/**
+ * As leis guardadas de antemão, dispositivo por dispositivo: as da tabela de base legal
+ * (`baseLegalDaTabela`) e os códigos mais citados. `artigos` é o último artigo que o
+ * texto compilado tinha na conferência de 06/12/2026: separação com menos que isso é
+ * texto cortado. CF, CPC e CC vêm por dispositivo e não passam pela separação.
+ */
+const LEIS_DA_TABELA: { sigla: string; artigos: number }[] = [
+  { sigla: "CF", artigos: 250 },
+  { sigla: "CPC", artigos: 1072 },
+  { sigla: "CC", artigos: 2046 },
+  { sigla: "CDC", artigos: 119 },
+  { sigla: "CLT", artigos: 922 },
+  { sigla: "CP", artigos: 361 },
+  { sigla: "CPP", artigos: 811 },
+  { sigla: "CTN", artigos: 218 },
+  { sigla: "LINDB", artigos: 30 },
+  { sigla: "LEI-9099-1995", artigos: 97 },
+  { sigla: "LEI-8213-1991", artigos: 156 },
+];
+
+export const SIGLAS_DA_TABELA = LEIS_DA_TABELA.map((l) => l.sigla);
 
 /**
  * Guarda de antemão as leis da tabela: a demonstração não vai às fontes, e a primeira
@@ -97,17 +128,87 @@ const LEIS_DA_TABELA = ["CPC", "CLT", "LEI-9099-1995"];
  */
 export async function guardarLeisDaTabela(deps: DepsDoAcervo): Promise<{ leis: number }> {
   let leis = 0;
-  for (const sigla of LEIS_DA_TABELA) {
-    try {
-      const n = await baixarNorma(urnDaNorma(sigla)!, { fetch: deps.fetch });
-      if (!n) continue;
-      await guardarNorma(deps.db, sigla, n);
-      leis++;
-    } catch (e) {
-      deps.log?.("acervo: o normas.leg.br não respondeu", { sigla, erro: String(e) });
-    }
-  }
+  for (const sigla of SIGLAS_DA_TABELA) if (await guardarLeiDaTabela(deps, sigla)) leis++;
   return { leis };
+}
+
+/**
+ * Uma lei da tabela: os dados da norma (`acervo_normas`) e cada versão de cada
+ * dispositivo (`acervo_dispositivos`). Sem texto por dispositivo, os artigos saem
+ * do texto compilado, que só tem a redação atual. Separação que não fecha a
+ * contagem de artigos deixa a lei fora da tabela de dispositivos (com o que já
+ * estava guardado), e o motivo vai para o log. `false` se a lei não foi guardada.
+ */
+export async function guardarLeiDaTabela(deps: DepsDoAcervo, sigla: string): Promise<boolean> {
+  const lei = LEIS_DA_TABELA.find((l) => l.sigla === sigla);
+  if (!lei) return false;
+  let n: NormaDoNormasLeg | null;
+  try {
+    n = await baixarNorma(urnDaNorma(sigla)!, { fetch: deps.fetch });
+  } catch (e) {
+    deps.log?.("acervo: o normas.leg.br não respondeu", { sigla, erro: String(e) });
+    return false;
+  }
+  if (!n) return false;
+  await guardarNorma(deps.db, sigla, n);
+  if (n.versoes.length) {
+    await guardarDispositivos(deps.db, sigla, n.urn, n.versoes, false);
+    return true;
+  }
+  if (!n.textoCompilado) {
+    deps.log?.("acervo: a fonte não traz o texto dos artigos desta lei", { sigla });
+    return true;
+  }
+  try {
+    const html = await baixarTextoCompilado(n.textoCompilado, { fetch: deps.fetch });
+    const { dispositivos } = separarArtigos(html, { url: n.url, minimoDeArtigos: lei.artigos });
+    await guardarDispositivos(deps.db, sigla, n.urn, dispositivos, true);
+  } catch (e) {
+    deps.log?.("acervo: a lei ficou fora da tabela de dispositivos", { sigla, erro: String(e) });
+  }
+  return true;
+}
+
+/**
+ * Concilia as versões da fonte com as guardadas, numa transação por lei: a versão
+ * que já está não se repete; a que mudou de texto ou de vigência é atualizada; a
+ * nova entra. A guardada que deixou de valer na fonte (no texto compilado, a
+ * redação que mudou) se encerra na véspera da cópia.
+ */
+async function guardarDispositivos(db: Database, sigla: string, urn: string, versoes: VersaoDoDispositivo[], soRedacaoAtual: boolean) {
+  const vespera = somarDias(hojeEm(), -1);
+  await db.transaction(async (tx) => {
+    // Duas cargas da mesma lei ao mesmo tempo esperam uma a outra.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`acervo_dispositivos:${sigla}`}))`);
+    const guardadas = await tx.select().from(acervoDispositivos).where(eq(acervoDispositivos.sigla, sigla));
+    // A identidade da versão: a data, quando há; no texto compilado, o próprio texto da redação em vigor.
+    const identidade = (chave: string, desde: string | null, h: string) => (desde ? `${chave}|${desde}` : `${chave}|${h}`);
+    const porIdentidade = new Map(
+      guardadas.filter((g) => g.soRedacaoAtual === soRedacaoAtual && (!soRedacaoAtual || g.vigenteAte === null)).map((g) => [identidade(g.chave, g.vigenteDesde, g.hash), g]),
+    );
+    const vistas = new Set<string>();
+    const novas: (typeof acervoDispositivos.$inferInsert)[] = [];
+    for (const v of versoes) {
+      const chave = `dispositivo:${sigla}:${v.dispositivo}`;
+      const h = hash(chave, v.desde, v.texto);
+      const g = porIdentidade.get(identidade(chave, v.desde, h));
+      if (!g) {
+        novas.push({ chave, sigla, urn, dispositivo: v.dispositivo, texto: v.texto, vigenteDesde: v.desde, vigenteAte: v.ate, revogado: v.revogado, soRedacaoAtual, url: v.url, hash: h });
+        continue;
+      }
+      vistas.add(g.id);
+      if (g.texto !== v.texto || g.vigenteAte !== v.ate || g.revogado !== v.revogado || g.url !== v.url || g.urn !== urn) {
+        await tx.update(acervoDispositivos).set({ texto: v.texto, vigenteAte: v.ate, revogado: v.revogado, url: v.url, urn, hash: h }).where(eq(acervoDispositivos.id, g.id));
+      }
+    }
+    const encerradas = guardadas.filter((g) => g.vigenteAte === null && !vistas.has(g.id)).map((g) => g.id);
+    for (let i = 0; i < encerradas.length; i += 1000) {
+      await tx.update(acervoDispositivos).set({ vigenteAte: vespera }).where(inArray(acervoDispositivos.id, encerradas.slice(i, i + 1000)));
+    }
+    for (let i = 0; i < novas.length; i += 500) await tx.insert(acervoDispositivos).values(novas.slice(i, i + 500));
+    // A fonte conferiu tudo o que está guardado desta lei agora.
+    await tx.update(acervoDispositivos).set({ capturadoEm: new Date() }).where(eq(acervoDispositivos.sigla, sigla));
+  });
 }
 
 /** A espécie e o órgão no BNP para a citação; `null` se o BNP não tem (súmulas e OJs do TST). */
@@ -226,11 +327,24 @@ async function normaDaFonte(ctx: Contexto, sigla: string): Promise<typeof acervo
   }
 }
 
+/** O nome da lei como o motivo escreve, do que está guardado; sem ir à fonte. */
+async function nomeDaNorma(ctx: Contexto, sigla: string): Promise<string> {
+  const [n] = await ctx.db.select({ nome: acervoNormas.nome, apelido: acervoNormas.apelido }).from(acervoNormas).where(eq(acervoNormas.sigla, sigla));
+  return n ? (n.apelido ?? n.nome) : sigla;
+}
+
 async function dispositivo(ctx: Contexto, c: Citacao): Promise<Omit<CitacaoVerificada, "chave" | "trecho" | "inicio">> {
   const [, sigla, id] = c.chave.split(":") as [string, string, string];
   // Código revogado citado pelo ano antigo: o artigo não corresponde ao do código atual.
   if (sigla === "CPC-1973") return { selo: "com_ressalva", motivo: "Código de Processo Civil de 1973, revogado pelo CPC/2015: confira o artigo correspondente no código atual.", texto: null, fonte: null };
   if (sigla === "CC-1916") return { selo: "com_ressalva", motivo: "Código Civil de 1916, revogado pelo CC/2002: confira o artigo correspondente no código atual.", texto: null, fonte: null };
+  const guardado = await dispositivoPelaChave(ctx.db, c.chave);
+  if (guardado) {
+    const fonte = { nome: FONTES.normas_leg, url: guardado.fonte.url, capturadoEm: guardado.fonte.capturadoEm };
+    if (guardado.revogado) return { selo: "com_ressalva", motivo: guardado.vigencia.desde ? `Revogado em ${formatarDia(guardado.vigencia.desde)}.` : "Revogado.", texto: guardado.texto, fonte };
+    return { selo: "verificada", motivo: `Em vigor no texto compilado do ${await nomeDaNorma(ctx, sigla)}.`, texto: guardado.texto, fonte };
+  }
+  // Fora da tabela de dispositivos: a norma inteira, guardada ou baixada sob demanda.
   const n = await norma(ctx, sigla);
   if (n === "fora") return { selo: "nao_verificada", motivo: "A fonte não respondeu agora. Confira antes de usar.", texto: null, fonte: null };
   if (!n) return { selo: "nao_verificada", motivo: ctx.soAcervo ? `Não está no acervo guardado. ${CONFIRA}` : `Não achei esta lei no normas.leg.br. ${CONFIRA}`, texto: null, fonte: null };

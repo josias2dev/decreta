@@ -1,0 +1,1240 @@
+{
+ "@type": "Legislation",
+ "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105",
+ "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105",
+ "name": "Lei nº 13.105 de 16/03/2015",
+ "alternateName": [
+  "LEI-13105-2015-03-16",
+  "Código de Processo Civil (2015) (CPC)"
+ ],
+ "dateModified": "2025-03-13",
+ "legislationDate": "2015-03-16",
+ "license": "https://creativecommons.org/licenses/by/4.0/",
+ "encoding": [
+  {
+   "@type": "LegislationObject",
+   "inLanguage": "pt",
+   "version": "Original",
+   "encodesCreativeWork": {
+    "@type": "Legislation",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16~texto;pt"
+   },
+   "datePublished": "2015-03-17",
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "contentUrl": "https://normas.leg.br/api/binario/cc61a1c4-3f52-4b0c-8af0-420c47e4bb6c/texto",
+   "additionalType": "PublicacaoOriginal",
+   "isBasedOn": {
+    "contentUrl": null,
+    "@type": "LegislationObject",
+    "name": "Publicação Original [Lei nº 13.105 de 16/03/2015]  [Diário Oficial da União  de 17/03/2015] (p. 1, col. 2)",
+    "legislationLegalVersion": "OfficialLegalValue",
+    "isPartOf": {
+     "@type": "PublicationVolume",
+     "name": "Diário Oficial da União - Edição de 2015-03-17"
+    },
+    "version": "Original"
+   },
+   "name": "Publicação Original [Lei nº 13.105 de 16/03/2015]  [Diário Oficial da União  de 17/03/2015] (p. 1, col. 2)",
+   "publisher": {
+    "@type": "GovernmentOrganization",
+    "@id": "https://www.congressonacional.leg.br/"
+   },
+   "legislationLegalValue": "UnofficialLegalValue",
+   "encodingFormat": "http://www.iana.org/assignments/media-types/text/html",
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16~texto;pt$text-html"
+  },
+  {
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "contentUrl": "https://normas.leg.br/api/binario/8da1a79d-4bec-481e-abe1-575aca2125e6/texto",
+   "additionalType": "CompilacaoMonoVigenteNaCD",
+   "@type": "LegislationObject",
+   "name": "Compilação Monovigente na CD [Lei nº 13.105 de 16/03/2015] ",
+   "inLanguage": "pt",
+   "publisher": {
+    "@type": "GovernmentOrganization",
+    "@id": "https://www.congressonacional.leg.br/"
+   },
+   "legislationLegalValue": "UnofficialLegalValue",
+   "encodingFormat": "http://www.iana.org/assignments/media-types/text/html",
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2025-03-13~texto;pt$text-html",
+   "version": "Current",
+   "encodesCreativeWork": {
+    "@type": "Legislation",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2025-03-13~texto;pt"
+   }
+  }
+ ],
+ "hasPart": [
+  {
+   "workExample": {
+    "legislationDate": "2015-03-16",
+    "@type": "Legislation",
+    "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!",
+    "legislationType": "Original_Version",
+    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!"
+   },
+   "hasPart": [
+    {
+     "workExample": {
+      "legislationDate": "2015-03-16",
+      "@type": "Legislation",
+      "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!articulacao",
+      "legislationType": "Original_Version",
+      "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!articulacao"
+     },
+     "hasPart": [
+      {
+       "workExample": {
+        "legislationDate": "2015-03-16",
+        "@type": "Legislation",
+        "name": "PARTE GERAL",
+        "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1",
+        "legislationType": "Original_Version",
+        "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1"
+       },
+       "hasPart": [
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO I",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1",
+          "text": "DAS NORMAS PROCESSUAIS CIVIS"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "TÍTULO ÚNICO",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1_tit1u",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1_tit1u",
+            "text": "DAS NORMAS FUNDAMENTAIS E DA APLICAÇÃO DAS NORMAS PROCESSUAIS"
+           },
+           "hasPart": [
+            {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "name": "CAPÍTULO I",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1_tit1u_cap1",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv1_tit1u_cap1",
+              "text": "DAS NORMAS FUNDAMENTAIS DO PROCESSO CIVIL"
+             },
+             "hasPart": [
+              {
+               "workExample": {
+                "legislationDate": "2015-03-16",
+                "@type": "Legislation",
+                "name": "Art. 12.",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art12",
+                "legislationType": "Original_Version",
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art12"
+               },
+               "hasPart": [
+                {
+                 "workExample": [
+                  {
+                   "temporalCoverage": "2015-03-16/2016-02-03",
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art12_cpt",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art12_cpt",
+                   "text": "Os juízes e os tribunais deverão obedecer à ordem cronológica de conclusão para proferir sentença ou acórdão.",
+                   "@reverse": {
+                    "legislationAmends": {
+                     "@type": "Legislation",
+                     "name": "Lei nº 13.256 de 04/02/2016",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2016-02-04;13256@2016-02-04!art2_cpt_alt1_art12_cpt"
+                    }
+                   }
+                  },
+                  {
+                   "additionalType": "Text_Change",
+                   "legislationConsolidates": {
+                    "@type": "Legislation",
+                    "name": "Lei nº 13.256 de 04/02/2016",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2016-02-04;13256@2016-02-04!art2_cpt_alt1_art12_cpt"
+                   },
+                   "legislationDate": "2016-02-04",
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2016-02-04!art12_cpt",
+                   "legislationType": "Text_Change_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2016-02-04!art12_cpt",
+                   "text": "Os juízes e os tribunais atenderão, preferencialmente, à ordem cronológica de conclusão para proferir sentença ou acórdão."
+                  }
+                 ],
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art12_cpt",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art12_cpt"
+                }
+               ],
+               "@type": "Legislation",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art12",
+               "legislationType": {
+                "@type": "CategoryCode",
+                "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+               },
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art12"
+              }
+             ],
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1_tit1u_cap1",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:capitulo"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1_tit1u_cap1"
+            }
+           ],
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1_tit1u",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:titulo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1_tit1u"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv1"
+        },
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO II",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2",
+          "text": "DA FUNÇÃO JURISDICIONAL"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "TÍTULO III",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3",
+            "text": "DA COMPETÊNCIA INTERNA"
+           },
+           "hasPart": [
+            {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "name": "CAPÍTULO I",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3_cap1",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3_cap1",
+              "text": "DA COMPETÊNCIA"
+             },
+             "hasPart": [
+              {
+               "workExample": {
+                "legislationDate": "2015-03-16",
+                "@type": "Legislation",
+                "name": "Seção I",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3_cap1_sec1",
+                "legislationType": "Original_Version",
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv2_tit3_cap1_sec1",
+                "text": "Disposições Gerais"
+               },
+               "hasPart": [
+                {
+                 "workExample": [
+                  {
+                   "temporalCoverage": "2015-03-16/2024-05-21",
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "name": "Art. 53.",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53",
+                   "@reverse": {
+                    "legislationCourtDecision": {
+                     "@type": "Legislation",
+                     "name": "Acórdão da Ação Direta de Inconstitucionalidade nº 6.792 de 22/05/2024",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:supremo.tribunal.federal:acordao;adi:2024-05-22;6792"
+                    }
+                   }
+                  },
+                  {
+                   "additionalType": [
+                    "Court_Decision",
+                    "Declaração de Alteração Permanente",
+                    "Interpretação conforme a Constituição de"
+                   ],
+                   "temporalCoverage": "2024-05-22/2024-05-22",
+                   "legislationConsolidates": {
+                    "@type": "Legislation",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:supremo.tribunal.federal:acordao;adi:2024-05-22;6792"
+                   },
+                   "legislationDate": "2024-05-22",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "name": "Art. 53.",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2024-05-22!art53",
+                   "legislationType": "Court_Decision_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2024-05-22!art53",
+                   "@reverse": {
+                    "legislationCourtDecision": {
+                     "@type": "Legislation",
+                     "name": "Acórdão da Ação Direta de Inconstitucionalidade nº 7.055 de 22/05/2024",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:supremo.tribunal.federal:acordao;adi:2024-05-22;7055"
+                    }
+                   },
+                   "publisherNote": "Foi conferida interpretação conforme a Constituição ao art. 53, determinando-se que, havendo assédio judicial contra a liberdade de expressão, caracterizado pelo ajuizamento de ações a respeito dos mesmos fatos, em comarcas diversas, com o notório intuito de prejudicar o direito de defesa de jornalistas ou de órgãos de imprensa, as demandas devem ser reunidas para julgamento conjunto no foro de domicílio do réu."
+                  },
+                  {
+                   "additionalType": [
+                    "Court_Decision",
+                    "Declaração de Alteração Permanente",
+                    "Interpretação conforme a Constituição de"
+                   ],
+                   "legislationConsolidates": {
+                    "@type": "Legislation",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:supremo.tribunal.federal:acordao;adi:2024-05-22;7055"
+                   },
+                   "legislationDate": "2024-05-22",
+                   "@type": "Legislation",
+                   "name": "Art. 53.",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2024-05-22!art53",
+                   "legislationType": "Court_Decision_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2024-05-22!art53",
+                   "publisherNote": "Foi conferida interpretação conforme a Constituição ao art. 53, determinando-se que, havendo assédio judicial contra a liberdade de expressão, caracterizado pelo ajuizamento de ações a respeito dos mesmos fatos, em comarcas diversas, com o notório intuito de prejudicar o direito de defesa de jornalistas ou de órgãos de imprensa, as demandas devem ser reunidas para julgamento conjunto no foro de domicílio do réu."
+                  }
+                 ],
+                 "hasPart": [
+                  {
+                   "workExample": {
+                    "legislationDate": "2015-03-16",
+                    "@type": "Legislation",
+                    "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53_cpt",
+                    "legislationType": "Original_Version",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53_cpt",
+                    "text": "É competente o foro:"
+                   },
+                   "hasPart": [
+                    {
+                     "workExample": {
+                      "legislationDate": "2015-03-16",
+                      "@type": "Legislation",
+                      "name": "I –",
+                      "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53_cpt_inc1",
+                      "legislationType": "Original_Version",
+                      "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art53_cpt_inc1",
+                      "text": "para a ação de divórcio, separação, anulação de casamento e reconhecimento ou dissolução de união estável:"
+                     },
+                     "hasPart": [
+                      {
+                       "workExample": {
+                        "additionalType": "Insertion",
+                        "legislationConsolidates": {
+                         "@type": "Legislation",
+                         "name": "Lei nº 13.894 de 29/10/2019",
+                         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2019-10-29;13894@2019-10-29!art2_cpt_alt1_art53_cpt_inc1_ali4"
+                        },
+                        "legislationDate": "2019-10-29",
+                        "@type": "Legislation",
+                        "name": "d)",
+                        "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2019-10-29!art53_cpt_inc1_ali4,lei-13894-2019-10-29",
+                        "legislationType": "Insertion_Version",
+                        "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2019-10-29!art53_cpt_inc1_ali4,lei-13894-2019-10-29",
+                        "text": "de domicílio da vítima de violência doméstica e familiar, nos termos da <span xmlns=\"http://www.lexml.gov.br/1.0\" xlink:href=\"urn:lex:br:federal:lei:2006-08-07;11340\">Lei nº 11.340, de 7 de agosto de 2006</span> (Lei Maria da Penha);"
+                       },
+                       "citation": {
+                        "@type": "Legislation",
+                        "name": "Lei nº 11.340, de 7 de agosto de 2006",
+                        "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2006-08-07;11340"
+                       },
+                       "legislationDate": "2019-10-29",
+                       "@type": "Legislation",
+                       "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt_inc1_ali4,lei-13894-2019-10-29",
+                       "legislationType": {
+                        "@type": "CategoryCode",
+                        "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:alinea"
+                       },
+                       "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt_inc1_ali4,lei-13894-2019-10-29"
+                      }
+                     ],
+                     "@type": "Legislation",
+                     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt_inc1",
+                     "legislationType": {
+                      "@type": "CategoryCode",
+                      "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:inciso"
+                     },
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt_inc1"
+                    }
+                   ],
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt",
+                   "legislationType": {
+                    "@type": "CategoryCode",
+                    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+                   },
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art53_cpt"
+                  }
+                 ],
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art53",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art53"
+                }
+               ],
+               "@type": "Legislation",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3_cap1_sec1",
+               "legislationType": {
+                "@type": "CategoryCode",
+                "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:secao"
+               },
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3_cap1_sec1"
+              }
+             ],
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3_cap1",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:capitulo"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3_cap1"
+            }
+           ],
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:titulo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2_tit3"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv2"
+        },
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO III",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3",
+          "text": "DOS SUJEITOS DO PROCESSO"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "TÍTULO I",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1",
+            "text": "DAS PARTES E DOS PROCURADORES"
+           },
+           "hasPart": [
+            {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "name": "CAPÍTULO II",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1_cap2",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1_cap2",
+              "text": "DOS DEVERES DAS PARTES E DE SEUS PROCURADORES"
+             },
+             "hasPart": [
+              {
+               "workExample": {
+                "legislationDate": "2015-03-16",
+                "@type": "Legislation",
+                "name": "Seção III",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1_cap2_sec3",
+                "legislationType": "Original_Version",
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv3_tit1_cap2_sec3",
+                "text": "Das Despesas, dos Honorários Advocatícios e das Multas"
+               },
+               "hasPart": [
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "Art. 85.",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art85",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art85"
+                 },
+                 "hasPart": [
+                  {
+                   "workExample": {
+                    "legislationDate": "2015-03-16",
+                    "@type": "Legislation",
+                    "name": "§ 6º",
+                    "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art85_par6",
+                    "legislationType": "Original_Version",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art85_par6",
+                    "text": "Os limites e critérios previstos nos §§ 2º e 3º aplicam-se independentemente de qual seja o conteúdo da decisão, inclusive aos casos de improcedência ou de sentença sem resolução de mérito."
+                   },
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art85_par6",
+                   "legislationType": {
+                    "@type": "CategoryCode",
+                    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                   },
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art85_par6"
+                  },
+                  {
+                   "workExample": {
+                    "additionalType": "Insertion",
+                    "legislationConsolidates": {
+                     "@type": "Legislation",
+                     "name": "Lei nº 14.365 de 02/06/2022",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2022-06-02;14365@2022-06-02!art3_cpt_alt1_art85_par6-1"
+                    },
+                    "legislationDate": "2022-06-02",
+                    "@type": "Legislation",
+                    "name": "§ 6º-A.",
+                    "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2022-06-02!art85_par6-1,lei-14365-2022-06-02",
+                    "legislationType": "Insertion_Version",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2022-06-02!art85_par6-1,lei-14365-2022-06-02",
+                    "text": "Quando o valor da condenação ou do proveito econômico obtido ou o valor atualizado da causa for líquido ou liquidável, para fins de fixação dos honorários advocatícios, nos termos dos §§ 2º e 3º, é proibida a apreciação equitativa, salvo nas hipóteses expressamente previstas no § 8º deste artigo."
+                   },
+                   "legislationDate": "2022-06-02",
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art85_par6-1,lei-14365-2022-06-02",
+                   "legislationType": {
+                    "@type": "CategoryCode",
+                    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                   },
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art85_par6-1,lei-14365-2022-06-02"
+                  }
+                 ],
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art85",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art85"
+                }
+               ],
+               "@type": "Legislation",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1_cap2_sec3",
+               "legislationType": {
+                "@type": "CategoryCode",
+                "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:secao"
+               },
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1_cap2_sec3"
+              }
+             ],
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1_cap2",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:capitulo"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1_cap2"
+            }
+           ],
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:titulo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3_tit1"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv3"
+        },
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO IV",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4",
+          "text": "DOS ATOS PROCESSUAIS"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "TÍTULO II",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4_tit2",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4_tit2",
+            "text": "DA COMUNICAÇÃO DOS ATOS PROCESSUAIS"
+           },
+           "hasPart": [
+            {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "name": "CAPÍTULO II",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4_tit2_cap2",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt1_liv4_tit2_cap2",
+              "text": "DA CITAÇÃO"
+             },
+             "hasPart": [
+              {
+               "workExample": {
+                "legislationDate": "2015-03-16",
+                "@type": "Legislation",
+                "name": "Art. 246.",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246",
+                "legislationType": "Original_Version",
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246"
+               },
+               "hasPart": [
+                {
+                 "workExample": [
+                  {
+                   "temporalCoverage": "2015-03-16/2021-08-25",
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt",
+                   "text": "A citação será feita:",
+                   "@reverse": {
+                    "legislationAmends": {
+                     "@type": "Legislation",
+                     "name": "Lei nº 14.195 de 26/08/2021",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt"
+                    }
+                   }
+                  },
+                  {
+                   "additionalType": "Text_Change",
+                   "legislationConsolidates": {
+                    "@type": "Legislation",
+                    "name": "Lei nº 14.195 de 26/08/2021",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt"
+                   },
+                   "legislationDate": "2021-08-26",
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt",
+                   "legislationType": "Text_Change_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt",
+                   "text": "A citação será feita preferencialmente por meio eletrônico, no prazo de até 2 (dois) dias úteis, contado da decisão que a determinar, por meio dos endereços eletrônicos indicados pelo citando no banco de dados do Poder Judiciário, conforme regulamento do Conselho Nacional de Justiça."
+                  }
+                 ],
+                 "hasPart": [
+                  {
+                   "workExample": [
+                    {
+                     "temporalCoverage": "2015-03-16/2021-08-25",
+                     "legislationDate": "2015-03-16",
+                     "@type": "Legislation",
+                     "legislationLegalForce": "NotInForce",
+                     "name": "I –",
+                     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt_inc1",
+                     "legislationType": "Original_Version",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt_inc1",
+                     "text": "pelo correio;",
+                     "@reverse": {
+                      "legislationRepeals": {
+                       "@type": "Legislation",
+                       "name": "Lei nº 14.195 de 26/08/2021",
+                       "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt_inc1"
+                      }
+                     }
+                    },
+                    {
+                     "additionalType": "Repeal",
+                     "legislationConsolidates": {
+                      "@type": "Legislation",
+                      "name": "Lei nº 14.195 de 26/08/2021",
+                      "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt_inc1"
+                     },
+                     "legislationDate": "2021-08-26",
+                     "@type": "Legislation",
+                     "name": "I –",
+                     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt_inc1",
+                     "legislationType": "Repeal_Version",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt_inc1",
+                     "text": "(Revogado)"
+                    }
+                   ],
+                   "temporalCoverage": "2015-03-16/2021-08-26",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt_inc1",
+                   "legislationType": {
+                    "@type": "CategoryCode",
+                    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:inciso"
+                   },
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt_inc1"
+                  },
+                  {
+                   "workExample": [
+                    {
+                     "temporalCoverage": "2015-03-16/2021-08-25",
+                     "legislationDate": "2015-03-16",
+                     "@type": "Legislation",
+                     "legislationLegalForce": "NotInForce",
+                     "name": "II –",
+                     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt_inc2",
+                     "legislationType": "Original_Version",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art246_cpt_inc2",
+                     "text": "por oficial de justiça;",
+                     "@reverse": {
+                      "legislationRepeals": {
+                       "@type": "Legislation",
+                       "name": "Lei nº 14.195 de 26/08/2021",
+                       "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt_inc2"
+                      }
+                     }
+                    },
+                    {
+                     "additionalType": "Repeal",
+                     "legislationConsolidates": {
+                      "@type": "Legislation",
+                      "name": "Lei nº 14.195 de 26/08/2021",
+                      "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2021-08-26;14195@2021-08-26!art44_cpt_alt1_art246_cpt_inc2"
+                     },
+                     "legislationDate": "2021-08-26",
+                     "@type": "Legislation",
+                     "name": "II –",
+                     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt_inc2",
+                     "legislationType": "Repeal_Version",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2021-08-26!art246_cpt_inc2",
+                     "text": "(Revogado)"
+                    }
+                   ],
+                   "temporalCoverage": "2015-03-16/2021-08-26",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt_inc2",
+                   "legislationType": {
+                    "@type": "CategoryCode",
+                    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:inciso"
+                   },
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt_inc2"
+                  }
+                 ],
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art246_cpt"
+                }
+               ],
+               "@type": "Legislation",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art246",
+               "legislationType": {
+                "@type": "CategoryCode",
+                "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+               },
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art246"
+              }
+             ],
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4_tit2_cap2",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:capitulo"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4_tit2_cap2"
+            }
+           ],
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4_tit2",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:titulo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4_tit2"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1_liv4"
+        }
+       ],
+       "@type": "Legislation",
+       "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt1",
+       "legislationType": {
+        "@type": "CategoryCode",
+        "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:parte"
+       },
+       "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt1"
+      },
+      {
+       "workExample": {
+        "legislationDate": "2015-03-16",
+        "@type": "Legislation",
+        "name": "PARTE ESPECIAL",
+        "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2",
+        "legislationType": "Original_Version",
+        "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2"
+       },
+       "hasPart": [
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO III",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3",
+          "text": "DOS PROCESSOS NOS TRIBUNAIS E DOS MEIOS DE IMPUGNAÇÃO DAS DECISÕES JUDICIAIS"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "TÍTULO II",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3_tit2",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3_tit2",
+            "text": "DOS RECURSOS"
+           },
+           "hasPart": [
+            {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "name": "CAPÍTULO I",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3_tit2_cap1",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv3_tit2_cap1",
+              "text": "DISPOSIÇÕES GERAIS"
+             },
+             "hasPart": [
+              {
+               "workExample": {
+                "legislationDate": "2015-03-16",
+                "@type": "Legislation",
+                "name": "Art. 1.003.",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003",
+                "legislationType": "Original_Version",
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003"
+               },
+               "hasPart": [
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_cpt",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_cpt",
+                  "text": "O prazo para interposição de recurso conta-se da data em que os advogados, a sociedade de advogados, a Advocacia Pública, a Defensoria Pública ou o Ministério Público são intimados da decisão."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_cpt",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_cpt"
+                },
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "§ 1º",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par1",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par1",
+                  "text": "Os sujeitos previstos no caput considerar-se-ão intimados em audiência quando nesta for proferida a decisão."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par1",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par1"
+                },
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "§ 2º",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par2",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par2",
+                  "text": "Aplica-se o disposto no art. 231, incisos I a VI, ao prazo de interposição de recurso pelo réu contra decisão proferida anteriormente à citação."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par2",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par2"
+                },
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "§ 3º",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par3",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par3",
+                  "text": "No prazo para interposição de recurso, a petição será protocolada em cartório ou conforme as normas de organização judiciária, ressalvado o disposto em regra especial."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par3",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par3"
+                },
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "§ 4º",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par4",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par4",
+                  "text": "Para aferição da tempestividade do recurso remetido pelo correio, será considerada como data de interposição a data de postagem."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par4",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par4"
+                },
+                {
+                 "workExample": {
+                  "legislationDate": "2015-03-16",
+                  "@type": "Legislation",
+                  "name": "§ 5º",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par5",
+                  "legislationType": "Original_Version",
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par5",
+                  "text": "Excetuados os embargos de declaração, o prazo para interpor os recursos e para responder-lhes é de 15 (quinze) dias."
+                 },
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par5",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par5"
+                },
+                {
+                 "workExample": [
+                  {
+                   "temporalCoverage": "2015-03-16/2024-07-29",
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "legislationLegalForce": "NotInForce",
+                   "name": "§ 6º",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par6",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1003_par6",
+                   "text": "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso.",
+                   "@reverse": {
+                    "legislationAmends": {
+                     "@type": "Legislation",
+                     "name": "Lei nº 14.939 de 30/07/2024",
+                     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2024-07-30;14939@2024-07-30!art1_cpt_alt1_art1003_par6"
+                    }
+                   }
+                  },
+                  {
+                   "additionalType": "Text_Change",
+                   "legislationConsolidates": {
+                    "@type": "Legislation",
+                    "name": "Lei nº 14.939 de 30/07/2024",
+                    "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2024-07-30;14939@2024-07-30!art1_cpt_alt1_art1003_par6"
+                   },
+                   "legislationDate": "2024-07-30",
+                   "@type": "Legislation",
+                   "name": "§ 6º",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2024-07-30!art1003_par6",
+                   "legislationType": "Text_Change_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2024-07-30!art1003_par6",
+                   "text": "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso, e, se não o fizer, o tribunal determinará a correção do vício formal, ou poderá desconsiderá-lo caso a informação já conste do processo eletrônico."
+                  }
+                 ],
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003_par6",
+                 "legislationType": {
+                  "@type": "CategoryCode",
+                  "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:paragrafo"
+                 },
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003_par6"
+                }
+               ],
+               "@type": "Legislation",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1003",
+               "legislationType": {
+                "@type": "CategoryCode",
+                "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+               },
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1003"
+              }
+             ],
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3_tit2_cap1",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:capitulo"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3_tit2_cap1"
+            }
+           ],
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3_tit2",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:titulo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3_tit2"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv3"
+        },
+        {
+         "workExample": {
+          "legislationDate": "2015-03-16",
+          "@type": "Legislation",
+          "name": "LIVRO IV",
+          "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv4",
+          "legislationType": "Original_Version",
+          "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!prt2_liv4",
+          "text": "DISPOSIÇÕES FINAIS E TRANSITÓRIAS"
+         },
+         "hasPart": [
+          {
+           "workExample": {
+            "legislationDate": "2015-03-16",
+            "@type": "Legislation",
+            "name": "Art. 1.060.",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060",
+            "legislationType": "Original_Version",
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060"
+           },
+           "hasPart": {
+            "workExample": {
+             "legislationDate": "2015-03-16",
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt",
+             "legislationType": "Original_Version",
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt",
+             "text": "O <span xmlns=\"http://www.lexml.gov.br/1.0\" xlink:href=\"urn:lex:br:federal:lei:1996-07-04;9289!art14_cpt_inc2\">inciso II do art. 14 da Lei nº 9.289, de 4 de julho de 1996</span> , passa a vigorar com a seguinte redação:"
+            },
+            "citation": {
+             "@type": "Legislation",
+             "name": "inciso II do art. 14 da Lei nº 9.289, de 4 de julho de 1996",
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1996-07-04;9289!art14_cpt_inc2"
+            },
+            "hasPart": {
+             "workExample": {
+              "legislationDate": "2015-03-16",
+              "@type": "Legislation",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1",
+              "legislationType": "Original_Version",
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1"
+             },
+             "hasPart": {
+              "workExample": {
+               "legislationDate": "2015-03-16",
+               "@type": "Legislation",
+               "name": "Art. 14.",
+               "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14",
+               "legislationType": "Original_Version",
+               "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14"
+              },
+              "hasPart": [
+               {
+                "workExample": {
+                 "legislationDate": "2015-03-16",
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt",
+                 "legislationType": "Original_Version",
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt",
+                 "text": "..............................................."
+                },
+                "hasPart": [
+                 {
+                  "workExample": {
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt_omi1",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt_omi1",
+                   "text": "..............................................."
+                  },
+                  "@type": "Legislation",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt_omi1",
+                  "legislationType": {
+                   "@type": "CategoryCode",
+                   "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:omissis"
+                  },
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt_omi1"
+                 },
+                 {
+                  "workExample": {
+                   "legislationDate": "2015-03-16",
+                   "@type": "Legislation",
+                   "name": "II –",
+                   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt_inc2",
+                   "legislationType": "Original_Version",
+                   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_cpt_inc2",
+                   "text": "aquele que recorrer da sentença adiantará a outra metade das custas, comprovando o adiantamento no ato de interposição do recurso, sob pena de deserção, observado o disposto nos §§ 1º a 7º do art. 1.007 do Código de Processo Civil;"
+                  },
+                  "@type": "Legislation",
+                  "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt_inc2",
+                  "legislationType": {
+                   "@type": "CategoryCode",
+                   "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:inciso"
+                  },
+                  "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt_inc2"
+                 }
+                ],
+                "@type": "Legislation",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt",
+                "legislationType": {
+                 "@type": "CategoryCode",
+                 "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+                },
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_cpt"
+               },
+               {
+                "workExample": {
+                 "legislationDate": "2015-03-16",
+                 "@type": "Legislation",
+                 "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_omi1",
+                 "legislationType": "Original_Version",
+                 "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105@2015-03-16!art1060_cpt_alt1_art14_omi1",
+                 "text": "..............................................."
+                },
+                "@type": "Legislation",
+                "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_omi1",
+                "legislationType": {
+                 "@type": "CategoryCode",
+                 "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:omissis"
+                },
+                "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14_omi1"
+               }
+              ],
+              "@type": "Legislation",
+              "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14",
+              "legislationType": {
+               "@type": "CategoryCode",
+               "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+              },
+              "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1_art14"
+             },
+             "@type": "Legislation",
+             "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1",
+             "legislationType": {
+              "@type": "CategoryCode",
+              "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:bloco.de.alteracao"
+             },
+             "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt_alt1"
+            },
+            "@type": "Legislation",
+            "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt",
+            "legislationType": {
+             "@type": "CategoryCode",
+             "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:caput"
+            },
+            "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060_cpt"
+           },
+           "@type": "Legislation",
+           "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!art1060",
+           "legislationType": {
+            "@type": "CategoryCode",
+            "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:artigo"
+           },
+           "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!art1060"
+          }
+         ],
+         "@type": "Legislation",
+         "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv4",
+         "legislationType": {
+          "@type": "CategoryCode",
+          "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:livro"
+         },
+         "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt2_liv4"
+        }
+       ],
+       "@type": "Legislation",
+       "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!prt2",
+       "legislationType": {
+        "@type": "CategoryCode",
+        "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:parte"
+       },
+       "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!prt2"
+      }
+     ],
+     "@type": "Legislation",
+     "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!articulacao",
+     "legislationType": {
+      "@type": "CategoryCode",
+      "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:articulacao"
+     },
+     "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!articulacao"
+    }
+   ],
+   "@type": "Legislation",
+   "legislationIdentifier": "urn:lex:br:federal:lei:2015-03-16;13105!",
+   "legislationType": {
+    "@type": "CategoryCode",
+    "@id": "https://normas.leg.br/tipo-de-dispositivo/?urn=urn:lex:br:federal:tipo.dispositivo:componente.autonomo.articulado"
+   },
+   "@id": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105!"
+  }
+ ]
+}

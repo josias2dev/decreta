@@ -34,7 +34,7 @@ import { SLUG_DA_DEMONSTRACAO } from "./demonstracao/slug.ts";
 import type { Mailer } from "./email.ts";
 import type { Pedido } from "./rotas/base.ts";
 import { enviarWhatsapp, horaDoResumo, resumoDaManha, type Wameow } from "./servicos/avisos.ts";
-import { guardarLeisDaTabela, sincronizarTemasDoStj } from "./servicos/acervo.ts";
+import { guardarLeiDaTabela, SIGLAS_DA_TABELA, sincronizarTemasDoStj } from "./servicos/acervo.ts";
 import { colunasDaAssinatura, estadoDoEscritorio, temAcessoTotal } from "./servicos/assinatura.ts";
 import { acertarValoresNoAsaas, enviarAvisosDaAssinatura, reconciliarAssinaturas } from "./servicos/cobranca.ts";
 import { whatsappQueResta } from "./servicos/planos.ts";
@@ -460,11 +460,19 @@ export function createFunctions(deps: DepsDasRotinas) {
   // Falhou, o acervo fica com a última versão e o erro vai para o Sentry.
   const temasDoStjFn = inngest.createFunction(
     { id: "acervo-temas-stj", triggers: [{ cron: "TZ=America/Sao_Paulo 15 3 * * 1" }], retries: 3, onFailure: async ({ error }) => reporter.error(error, { funcao: "acervo-temas-stj" }) },
+    async ({ step }) => step.run("temas", () => sincronizarTemasDoStj({ db, fetch: deps.captura.fetch, log })),
+  );
+
+  // As leis do acervo, dispositivo por dispositivo, toda segunda depois dos temas: cada versão
+  // nova entra, a que mudou se encerra. Uma lei por passo; a que falhar (fonte fora do ar ou
+  // separação dos artigos que não fecha) fica com a última versão guardada, e o motivo vai para o log.
+  // A demonstração só lê o que já está guardado.
+  const leisFn = inngest.createFunction(
+    { id: "acervo-leis", triggers: [{ cron: "TZ=America/Sao_Paulo 30 3 * * 1" }], retries: 3, onFailure: async ({ error }) => reporter.error(error, { funcao: "acervo-leis" }) },
     async ({ step }) => {
-      const temas = await step.run("temas", () => sincronizarTemasDoStj({ db, fetch: deps.captura.fetch, log }));
-      // As leis da tabela de base legal: a demonstração só lê o que já está guardado.
-      const leis = await step.run("leis-da-tabela", () => guardarLeisDaTabela({ db, fetch: deps.captura.fetch, log }));
-      return { ...temas, ...leis };
+      let leis = 0;
+      for (const sigla of SIGLAS_DA_TABELA) if (await step.run(`lei-${sigla}`, () => guardarLeiDaTabela({ db, fetch: deps.captura.fetch, log }, sigla))) leis++;
+      return { leis };
     },
   );
 
@@ -592,5 +600,5 @@ export function createFunctions(deps: DepsDasRotinas) {
   );
 
   const doWhatsapp = agente ? rotinasDoWhatsapp(inngest, { agente, reporter, escritorios: () => escritoriosAtivos(db, cobrancaAtiva) }) : [];
-  return [capturarCadernosFn, agendarCaptura, capturar, primeiraBusca, sugerir, relerFn, guardarCertidao, sentenca, lerDocumento, agendarDataJud, datajudEscritorio, atualizarProcesso, resumoDaManhaFn, temasDoStjFn, rascunhoFn, radarFn, exportarFn, limparCopiasFn, apagarEncerradosFn, lembretesFn, avisosDoPlanoFn, fotoDaPlataformaFn, ...doWhatsapp];
+  return [capturarCadernosFn, agendarCaptura, capturar, primeiraBusca, sugerir, relerFn, guardarCertidao, sentenca, lerDocumento, agendarDataJud, datajudEscritorio, atualizarProcesso, resumoDaManhaFn, temasDoStjFn, leisFn, rascunhoFn, radarFn, exportarFn, limparCopiasFn, apagarEncerradosFn, lembretesFn, avisosDoPlanoFn, fotoDaPlataformaFn, ...doWhatsapp];
 }

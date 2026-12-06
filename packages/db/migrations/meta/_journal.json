@@ -267,6 +267,13 @@
       "when": 1794316101294,
       "tag": "0037_whatsapp_codigo_no_numero",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796563802545,
+      "tag": "0038_dispositivos_das_leis",
+      "breakpoints": true
     }
   ]
 }
