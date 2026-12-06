@@ -31,7 +31,7 @@ Decisão do Josias em 06/12/2026: todo o plano será implementado com o modelo O
 Em 06/12/2026, no `main`:
 
 - **Feitas:** fases 0, 1, 2, 5, 6, 7 e 8a, mais o acabamento da 5 (formas novas no extrator, marcas em amarelo) e o rascunho automático e o julgado inserido também verificados.
-- **Esperando a MP-5 entrar no `main`:** fases 3 e 4. Elas mexem nos mesmos arquivos do Perguntar.
+- **Esperando a MP-5 entrar no `main`:** fases 3 e 4. Elas mexem nos mesmos arquivos do Perguntar. A MP-5 já traz a triagem por modelo de decisão (decisão 1, revista).
 - **Dependem de pessoa:** 8b (súmulas e OJs do TST copiadas à mão; o site proíbe robô) e 9 (o gabarito do experimento é feito por advogado, e o gateway precisa estar acessível).
 - **Pedem plano próprio:** 8c (ementas e íntegras do STJ).
 - **Fora por decisão:** 8d (fonte paga).
@@ -359,7 +359,7 @@ Quatro frentes independentes. As duas primeiras não dependem de decisão.
 
 **Como testar.** Os mesmos pares nos dois modelos: acerto contra o gabarito, custo e tempo. O gabarito é feito por advogado, não por IA (a fraqueza do estudo da FGV). Os pares usam só texto público do acervo e frases inventadas, sem dado de cliente. Critério para adotar: não errar mais do que o modelo atual nos casos "não sustenta", que são os que importam.
 
-**Alcance** (decidido em 06/12/2026). O modelo de decisão só recebe o que não tem dado de cliente: trecho público do acervo e a frase conferida. O roteamento do Perguntar, que leva a pergunta da pessoa, fica de fora. Pode rodar a qualquer momento depois da fase 0.
+**Alcance.** Na conferência de sustentação, o modelo de decisão recebe só o trecho público do acervo e a frase conferida. O roteamento do Perguntar foi liberado depois (decisão 1, revista em 06/12/2026) e é feito pela triagem da MP-5, com outro modelo. Pode rodar a qualquer momento depois da fase 0.
 
 
 ## 7. A relação com a MP-5
@@ -409,7 +409,12 @@ Como as duas coisas conversam:
 
 Em 06/12/2026 o Josias aprovou as recomendações deste plano. Ficou assim:
 
-1. **Dado de caso em modelo de decisão hospedado.** O Jev roda nos Estados Unidos e só tem retenção zero no plano sob contrato **[F]**. **Decidido:** usar só onde não vai dado de cliente (trecho público e frase). Sem roteamento do Perguntar por ele, por enquanto. A trava `semIa` continua valendo.
+1. **Dado de caso em modelo de decisão hospedado.** Primeiro decidido (06/12/2026): só onde não vai dado de cliente. **Revisto pelo Josias no mesmo dia:** a pergunta do Perguntar pode ir para um modelo de decisão, na triagem da MP-5. Como ficou, segundo a sessão que implementou (não conferido nesta):
+   - modelo `liquid/d1.3-ultra`, pela Decisions API do gateway (`/alpha/decisions`), sempre com `provider: { zdr: true, data_collection: "deny" }` (retenção zero e sem uso dos dados);
+   - num teste em português com 42 perguntas, o d1.3-ultra acertou 41 e não errou nenhuma com confiança de 0,8 ou mais; o Drex Max acertou 42; o Jev 1.14 acertou 40, com um erro a 0,98 de confiança;
+   - com confiança abaixo de 0,8, a pergunta vai para o assistente completo;
+   - pergunta de cliente que recusou a IA (`semIa`) nunca vai para a triagem;
+   - código em `packages/ia/src/triagem.ts` e no `decidir` de `packages/ia/src/gateway.ts`, ligado em `apps/api/src/rotas/ia.ts`. Entra no `main` com a MP-5.
 2. **O que a citação não conferida trava.** **Decidido:** o DOCX sai; "marcar como revisada" exige que o advogado confirme cada citação não verificada, com registro de quem confirmou e quando. O advogado continua dono da peça, e o Decreta guarda a prova de que avisou.
 3. **Fonte paga de acórdãos.** **Decidido:** só fontes oficiais por enquanto. O plano de prateleira do jurisprudencias.ai não permite o uso que o Decreta faria.
 4. **Quais leis entram primeiro no acervo.** **Decidido:** CF, CPC e CC primeiro; as demais da lista da fase 2 quando o separador de artigos estiver pronto.
