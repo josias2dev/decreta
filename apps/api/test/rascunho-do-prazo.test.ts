@@ -80,6 +80,9 @@ describe.skipIf(!hasTestDatabase)("rascunho pronto quando o prazo é confirmado"
     expect(peca).toMatchObject({ prazoId, tipo: "manifestacao-laudo", situacao: "rascunho", texto: GERADO, revisao: null });
     expect(JSON.stringify(ia.pedidos["gerar-documento"])).toContain("Manifestação sobre laudo pericial, vence em");
 
+    // O rascunho feito sozinho também nasce verificado, como a peça gerada na tela.
+    expect(peca.verificacao).toMatchObject({ atual: true, resumo: { verificadas: 0, comRessalva: 0, naoVerificadas: 0 } });
+
     const prazo = await json(call(`/prazos/${prazoId}`));
     expect(prazo.pecas).toEqual([expect.objectContaining({ id: pecaId, situacao: "rascunho", preparadaPelaIa: true })]);
 

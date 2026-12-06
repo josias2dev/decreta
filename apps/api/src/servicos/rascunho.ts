@@ -12,7 +12,7 @@ import { paraQualificar, qualificacaoDasPartes } from "./cadastros.ts";
 import { ehDemonstracao } from "./captura.ts";
 import { semIa } from "./contexto.ts";
 import { conferirFatosDaPeca } from "./fatos-da-peca.ts";
-import { montarPedidoDePeca } from "./pecas.ts";
+import { montarPedidoDePeca, verificarPecaSemFalhar } from "./pecas.ts";
 import { procedenciaDe } from "./procedencia.ts";
 import { IaDesligada } from "./prazos.ts";
 
@@ -68,7 +68,12 @@ export async function rascunhoDoPrazo(deps: DepsDoRascunho, organizationId: stri
   });
   if (!pecaId) return { situacao: "ja-tem-peca" };
   // O rascunho feito sozinho chega com os fatos conferidos. Falhou, a tela oferece conferir: o rascunho não se perde.
-  await conferirFatosDaPeca(deps, organizationId, pecaId).catch((err) => deps.log("a conferência do rascunho falhou", { pecaId, error: err instanceof Error ? err.message : String(err) }));
+  const conferida = await conferirFatosDaPeca(deps, organizationId, pecaId).catch((err) => {
+    deps.log("a conferência do rascunho falhou", { pecaId, error: err instanceof Error ? err.message : String(err) });
+    return null;
+  });
+  // E nasce verificado, como a peça gerada na tela: sobre o texto final, já com as marcas da conferência.
+  await verificarPecaSemFalhar({ db, log: deps.log }, organizationId, pecaId, conferida?.texto ?? texto);
   await registrar(db, { organizationId, acao: "peca.preparada", detalhes: { pecaId, prazoId: prazo.id, tipo: tipo.id } }, deps.log);
   return { situacao: "pronto", pecaId };
 }

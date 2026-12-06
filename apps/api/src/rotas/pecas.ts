@@ -268,6 +268,8 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
         .returning({ id: pecas.id }),
     );
     if (!gravou.length) falha(409, "texto_mudou", "O texto mudou enquanto o julgado era conferido. Tente de novo.");
+    // A citação mudou o texto: a verificação é refeita sobre ele, como ao fim de gerar.
+    await verificarPecaSemFalhar({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), pecaId, r.texto);
     await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.julgado_inserido", detalhes: { pecaId, chaves: r.julgados.map((j) => j.chave), selos: r.julgados.map((j) => j.selo) }, ip: ip(c) }, deps.log);
     return c.json({ texto: r.texto, julgados: r.julgados });
   });
@@ -426,6 +428,9 @@ function mudancaNaRevisao(textoGerado: string | null, textoFinal: string): { par
   return { paragrafos: final.length, mudaram: final.filter((p) => !daIa.has(p)).length };
 }
 
+/** Quanto a geração espera a verificação antes de fechar: com o acervo guardado leva milissegundos; com fonte externa lenta, não segura a tela. */
+const ESPERA_DA_VERIFICACAO_MS = 20_000;
+
 function transmitirPeca(c: C, deps: DepsDasRotas, ia: Ia, pecaId: string, pedido: Parameters<typeof gerarPeca>[1]) {
   const orgId = c.get("orgId");
   const chamadas: ChamadaDaIa[] = [];
@@ -462,8 +467,9 @@ function transmitirPeca(c: C, deps: DepsDasRotas, ia: Ia, pecaId: string, pedido
         controller.enqueue(encoder.encode(aviso));
       } finally {
         await gravar(true);
-        // A peça nasce verificada: o texto só termina de chegar depois do selo de cada citação.
-        await verificarPecaSemFalhar({ db: deps.db, fetch: deps.captura.fetch, log: deps.log }, orgId, pecaId, texto);
+        // A peça nasce verificada: o texto só termina de chegar depois do selo de cada citação. Fonte externa
+        // lenta não segura a tela: passado o limite, a verificação termina e grava sozinha, depois de fechar.
+        await Promise.race([verificarPecaSemFalhar({ db: deps.db, fetch: deps.captura.fetch, log: deps.log }, orgId, pecaId, texto), Bun.sleep(ESPERA_DA_VERIFICACAO_MS)]);
         controller.close();
       }
     },

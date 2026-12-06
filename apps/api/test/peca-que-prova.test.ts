@@ -395,6 +395,9 @@ describe.skipIf(!hasTestDatabase)("a peça que prova o que diz", () => {
       expect(peca.julgados).toEqual([
         expect.objectContaining({ chave: "sumula:STJ:608", rotulo: "Súmula 608 do STJ", selo: "verificada", sustenta: "sim", afirmacao: "O atraso gera mero aborrecimento, sem dano moral.", tese: "plano de saúde cirurgia", avisoDeForca: null, fonte: expect.objectContaining({ url: "https://bnp.exemplo/608" }) }),
       ]);
+      // O texto mudou com a citação: a verificação é refeita sobre ele, e não fica vencida.
+      expect(peca.verificacao.atual).toBe(true);
+      expect(peca.verificacao.citacoes).toEqual([expect.objectContaining({ chave: "sumula:STJ:608", selo: "verificada" })]);
     });
 
     test("trecho que não está no acervo não entra na citação: vale o texto guardado, com ressalva", async () => {
