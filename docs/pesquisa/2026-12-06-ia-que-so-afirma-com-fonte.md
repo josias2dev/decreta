@@ -28,15 +28,17 @@ Decisão do Josias em 06/12/2026: todo o plano será implementado com o modelo O
 
 ## Andamento
 
-Em 06/12/2026, no `main`:
+Em 06/12/2026, no `main` e no decreta.site:
 
-- **Feitas:** fases 0, 1, 2, 5, 6, 7 e 8a, mais o acabamento da 5 (formas novas no extrator, marcas em amarelo) e o rascunho automático e o julgado inserido também verificados.
-- **Esperando a MP-5 entrar no `main`:** fases 3 e 4. Elas mexem nos mesmos arquivos do Perguntar. A MP-5 já traz a triagem por modelo de decisão (decisão 1, revista).
+- **Feitas:** fases 0, 1, 2, 3, 4, 5, 6, 7 e 8a. Entraram também o acabamento da fase 5 (formas novas no extrator e marcas em amarelo), o rascunho automático e o julgado inserido verificados, e a Lei 8.213/1991 no acervo, já que a remissão "(Vide ...)" não derruba mais a lei.
 - **Dependem de pessoa:** 8b (súmulas e OJs do TST copiadas à mão; o site proíbe robô) e 9 (o gabarito do experimento é feito por advogado, e o gateway precisa estar acessível).
 - **Pedem plano próprio:** 8c (ementas e íntegras do STJ).
 - **Fora por decisão:** 8d (fonte paga).
-- **Ficou de fora:** a Lei 8.213/1991, porque a fonte traz o art. 73-A duas vezes e a lei não entra pela metade.
-- **Não verificado:** `bun run avaliar` não rodou (o gateway desta máquina não responde) e as telas novas não foram abertas no navegador.
+- **Não verificado:**
+  - `bun run avaliar` não rodou: o gateway desta máquina não responde.
+  - As telas novas não foram abertas no navegador. Os testes de tela passam.
+  - O extrator não lê parágrafo com letra ("§ 6º-A") nem alínea: essas citações saem "não verificada".
+- **Atenção nos testes de tela:** eles rodam contra o `dist` compilado (`vite preview`). Compile a web (`bun run web:build`) antes de rodar.
 
 ## Resumo
 
