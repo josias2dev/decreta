@@ -11,7 +11,7 @@ import { SLUG_DA_DEMONSTRACAO } from "../src/demonstracao/slug.ts";
 import { createAuth } from "../src/auth.ts";
 import { readEnv } from "../src/env.ts";
 import { criarEscritorio } from "../src/escritorio-novo.ts";
-import { guardarLeisDaTabela, redacaoDiferenteNaData, verificarCitacoes } from "../src/servicos/acervo.ts";
+import { guardarLeiDaTabela, guardarLeisDaTabela, redacaoDiferenteNaData, verificarCitacoes } from "../src/servicos/acervo.ts";
 import { buscarNasLeis, dispositivoPelaChave, rotuloDoDispositivo } from "../src/servicos/leis.ts";
 
 const fixture = (nome: string) => Bun.file(new URL(`../../../packages/tribunais/test/fixtures/${nome}`, import.meta.url));
@@ -209,5 +209,53 @@ describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositiv
     expect(await total()).toBe(antes + 2);
     expect((await dispositivoPelaChave(t.db, "dispositivo:CDC:art14"))?.texto).toBe("O fornecedor de serviços responde pelos danos, com nova redação.");
     expect((await buscarNasLeis(t.db, { termos: "fornecedor serviços responde danos", sigla: "CDC" })).filter((a) => a.chave === "dispositivo:CDC:art14")).toHaveLength(1);
+  });
+
+  test("a Lei 8.213 entra sem remissões puras; outra repetição deixa a lei inteira fora", async () => {
+    const sigla = "LEI-8213-1991";
+    const urn = "urn:lex:br:federal:lei:1991-07-24;8213";
+    const compilado = "https://normas.leg.br/api/public/binario/136c5dc1-cc37-449e-ad41-3ba4b3675031/texto";
+    const trecho = await fixture("normas-lei-8213-remissoes.html").text();
+    // Só o trecho relevante é real; os demais artigos completam a sequência exigida pela carga.
+    const artigos = (inicio: number, quantidade: number) => Array.from({ length: quantidade }, (_, i) => `<p>Art. ${inicio + i}. Texto do artigo.</p>`).join("");
+    let html = artigos(1, 73) + trecho + "<p>Art. 73-A. Outro texto normativo.</p>" + artigos(74, 83);
+    const falhas: Record<string, unknown>[] = [];
+    const fetchLei = (async (url: string) => {
+      if (String(url) === compilado) return new Response(html);
+      return Response.json({
+        legislationIdentifier: urn,
+        name: "Lei nº 8.213 de 24/07/1991",
+        encoding: [{ version: "Current", contentUrl: compilado }],
+      });
+    }) as unknown as typeof globalThis.fetch;
+    const deps = { db: t.db, fetch: fetchLei, log: (_msg: string, extra?: Record<string, unknown>) => { if (extra) falhas.push(extra); } };
+    const antes = await total();
+    await guardarLeiDaTabela(deps, sigla);
+    expect(falhas).toEqual([expect.objectContaining({ sigla, erro: expect.stringContaining("o dispositivo art73-A aparece duas vezes") })]);
+    expect(await total()).toBe(antes);
+    expect(await dispositivoPelaChave(t.db, `dispositivo:${sigla}:art1`)).toBeNull();
+
+    html = artigos(1, 73) + trecho + artigos(74, 83);
+    falhas.length = 0;
+    await guardarLeiDaTabela(deps, sigla);
+    expect(falhas).toEqual([]);
+    expect(await linhas(`dispositivo:${sigla}:art73-A`)).toEqual([
+      { texto: "No caso de salário-maternidade pago diretamente pela Previdência Social, o benefício será concedido no prazo de até 30 (trinta) dias, a contar do requerimento administrativo.", desde: null, ate: null, revogado: false, so_redacao_atual: true },
+    ]);
+    expect((await dispositivoPelaChave(t.db, `dispositivo:${sigla}:art73-A_par3`))?.texto).toContain("Lei nº 15.415, de 25/5/2026");
+    expect(await dispositivoPelaChave(t.db, `dispositivo:${sigla}:art156`)).not.toBeNull();
+    for (const letra of "BCDEFGH") expect(await linhas(`dispositivo:${sigla}:art73-${letra}`)).toEqual([]);
+    expect(await total()).toBe(antes + 162);
+    await guardarLeiDaTabela(deps, sigla);
+    expect(await total()).toBe(antes + 162);
+
+    const citacoes = await verificarCitacoes(deps, demo, [..."ABCDEFGH"].map((letra) => `o art. 73-${letra} da Lei nº 8.213/1991`).join("; "), { hoje: HOJE });
+    expect(citacoes).toHaveLength(8);
+    expect(citacoes[0]).toMatchObject({ chave: `dispositivo:${sigla}:art73-A`, selo: "verificada", texto: expect.stringContaining("salário-maternidade") });
+    for (const citacao of citacoes.slice(1)) expect(citacao).toMatchObject({
+      selo: "com_ressalva",
+      motivo: "A lei existe, mas a fonte não traz o texto de cada artigo. Confira o artigo no Diário Oficial.",
+      texto: null,
+    });
   });
 });

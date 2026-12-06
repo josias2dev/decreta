@@ -287,6 +287,7 @@ const FALA = /^[A-ZÀ-Ý].*\.$/;
 const NAO_CONTINUA = /^(D[oa]s?|Disposições?)\s|da Independência/;
 const ABRE_CITACAO = /^["“]/;
 const FECHA_CITACAO = /["”]\s*(?:\(NR\))?\s*[.;,]?\s*(?:\([^()]*\))?\s*$/;
+const SO_REMISSAO = /^(?:\(Vide\b[^()]+\)\s*[.;]?\s*)+$/i;
 
 const ROMANOS: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
 const arabico = (romano: string) => [...romano].reduce((total, c, i, letras) => total + (ROMANOS[c]! < (ROMANOS[letras[i + 1] ?? ""] ?? 0) ? -ROMANOS[c]! : ROMANOS[c]!), 0);
@@ -312,11 +313,16 @@ export function separarArtigos(html: string, opcoes: OpcoesDaSeparacao): NormaSe
   let atual: VersaoDoDispositivo | null = null;
   let citando = false;
 
-  const novo = (dispositivo: string, texto: string) => {
-    if (chaves.has(dispositivo)) throw incoerente(`o dispositivo ${dispositivo} aparece duas vezes`);
-    chaves.add(dispositivo);
-    atual = { dispositivo, texto, revogado: false, desde: null, ate: null, url: opcoes.url };
+  const concluir = () => {
+    // Confira o texto completo: uma remissão pode ter continuação normativa.
+    if (!atual || SO_REMISSAO.test(atual.texto)) return;
+    if (chaves.has(atual.dispositivo)) throw incoerente(`o dispositivo ${atual.dispositivo} aparece duas vezes`);
+    chaves.add(atual.dispositivo);
     dispositivos.push(atual);
+  };
+  const novo = (dispositivo: string, texto: string) => {
+    concluir();
+    atual = { dispositivo, texto, revogado: false, desde: null, ate: null, url: opcoes.url };
   };
   const juntar = (texto: string) => {
     if (atual) atual.texto = atual.texto ? `${atual.texto} ${texto}` : texto;
@@ -325,9 +331,11 @@ export function separarArtigos(html: string, opcoes: OpcoesDaSeparacao): NormaSe
     if (n === esperado) return;
     // A norma que aprova um código em anexo (a CLT): os artigos do decreto vêm antes, e o código recomeça do 1.
     if (n === 1 && !recomecou && esperado - 1 <= 3) {
+      concluir();
       recomecou = true;
       dispositivos = [];
       chaves.clear();
+      atual = null;
       return;
     }
     throw incoerente(`veio o art. ${n} quando se esperava o art. ${esperado}`);
@@ -388,6 +396,7 @@ export function separarArtigos(html: string, opcoes: OpcoesDaSeparacao): NormaSe
     if (((CONTINUACAO.test(p) || FALA.test(p)) && !NAO_CONTINUA.test(p)) || (atual && !(atual as VersaoDoDispositivo).texto)) juntar(p);
   }
 
+  concluir();
   if (citando) throw incoerente("uma citação abre e não fecha");
   const artigos = esperado - 1;
   if (artigos < opcoes.minimoDeArtigos) throw incoerente(`${artigos} artigos, e a fonte tinha ${opcoes.minimoDeArtigos}`);

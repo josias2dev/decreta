@@ -211,6 +211,43 @@ describe("o texto compilado (CDC, CLT, CP, CPP, CTN, LINDB, Lei 9.099/1995 e Lei
 
   const html = (...paragrafos: string[]) => `<html><body>${paragrafos.map((p) => `<p>${p}</p>`).join("")}</body></html>`;
 
+  test("a Lei 8.213 mantém o art. 73-A com texto e ignora o repetido e os arts. 73-B a 73-H só com remissão", async () => {
+    // Recorte literal do compilado: do primeiro <p> do art. 73-A até antes do <p> do art. 74.
+    const trecho = await fixture("normas-lei-8213-remissoes.html").text();
+    const anteriores = html(...Array.from({ length: 73 }, (_, i) => `Art. ${i + 1}. Texto anterior.`));
+    const { artigos, dispositivos } = separarArtigos(anteriores + trecho + html("Art. 74. Texto seguinte."), { url: "u", minimoDeArtigos: 74 });
+    expect(artigos).toBe(74);
+    expect(dispositivos.filter((d) => d.dispositivo === "art73-A")).toEqual([
+      expect.objectContaining({ texto: "No caso de salário-maternidade pago diretamente pela Previdência Social, o benefício será concedido no prazo de até 30 (trinta) dias, a contar do requerimento administrativo." }),
+    ]);
+    expect(dispositivos.find((d) => d.dispositivo === "art73-A_par3")?.texto).toContain("Lei nº 15.415, de 25/5/2026");
+    expect(dispositivos.some((d) => /^art73-[B-H](?:_|$)/.test(d.dispositivo))).toBe(false);
+    expect(dispositivos.at(-1)).toMatchObject({ dispositivo: "art74", texto: "Texto seguinte." });
+  });
+
+  test("só remissões ficam de fora também em parágrafos e incisos, mesmo antes da redação com texto", () => {
+    const { artigos, dispositivos } = separarArtigos(
+      html(
+        "Art. 1º (Vide Lei nº 15.371, de 31/3/2026)",
+        "Art. 1º-A. (Vide Lei nº 15.371, de 31/3/2026)",
+        "Art. 1º-A. Texto normativo. (Vide Lei nº 15.371, de 31/3/2026)",
+        "§ 1º (Vide Lei nº 15.371, de 31/3/2026)",
+        "§ 1º Texto do parágrafo.",
+        "I - (Vide Lei nº 15.371, de 31/3/2026)",
+        "I - Texto do inciso.",
+        "II - (Vide Lei nº 15.371, de 31/3/2026)",
+        "Art. 2º (Vide Lei nº 15.371, de 31/3/2026)",
+        "Texto normativo em outro parágrafo.",
+        "Art. 3º (Vide Lei nº 15.371, de 31/3/2026)",
+      ),
+      { url: "u", minimoDeArtigos: 3 },
+    );
+    expect(artigos).toBe(3);
+    expect(dispositivos.map((d) => d.dispositivo)).toEqual(["art1-A", "art1-A_par1", "art1-A_par1_inc1", "art2"]);
+    expect(dispositivos[0]?.texto).toBe("Texto normativo. (Vide Lei nº 15.371, de 31/3/2026)");
+    expect(dispositivos.at(-1)?.texto).toBe("(Vide Lei nº 15.371, de 31/3/2026) Texto normativo em outro parágrafo.");
+  });
+
   test("o decreto que aprova o código vem antes; artigos revogados em bloco; o 'l' no lugar do 1", () => {
     const clt = html(
       "DECRETO-LEI Nº 5.452, DE 1º DE MAIO DE 1943",
@@ -291,8 +328,11 @@ describe("o texto compilado (CDC, CLT, CP, CPP, CTN, LINDB, Lei 9.099/1995 e Lei
     expect(separar(3, "Art. 1º Um.", "Art. 3º Três.")).toThrow(ErroNormas);
     // O mesmo artigo duas vezes.
     expect(separar(2, "Art. 1º Um.", "Art. 2º Dois.", "Art. 2º Dois de novo.")).toThrow(ErroNormas);
-    // O mesmo artigo com letra duas vezes (a Lei 8.213/1991 traz dois arts. 73-A, de leis diferentes).
-    expect(separar(2, "Art. 1º Um.", "Art. 1º-A. Um-A.", "Art. 1º-A. (Vide Lei nº 15.371, de 31/3/2026)", "Art. 2º Dois.")).toThrow(ErroNormas);
+    // Repetições com texto normativo continuam sendo incoerentes, inclusive com remissão junto do texto.
+    expect(separar(2, "Art. 1º Um.", "Art. 1º-A. Um-A.", "Art. 1º-A. Outro texto. (Vide Lei nº 15.371, de 31/3/2026)", "Art. 2º Dois.")).toThrow("o dispositivo art1-A aparece duas vezes");
+    expect(separar(1, "Art. 1º Um.", "§ 1º Um.", "§ 1º Outro.")).toThrow("o dispositivo art1_par1 aparece duas vezes");
+    // Nem o reinício do código apaga uma repetição no decreto que o aprova.
+    expect(separar(2, "Art. 1º Decreto.", "Art. 1º-A. Um-A.", "Art. 1º-A. Outro texto.", "Art. 1º Código.", "Art. 2º Dois.")).toThrow("o dispositivo art1-A aparece duas vezes");
     // Recomeçou do 1 depois de muitos artigos: não é o decreto que aprova o código.
     expect(separar(2, "Art. 1º Um.", "Art. 2º Dois.", "Art. 3º Três.", "Art. 4º Quatro.", "Art. 1º Um de novo.", "Art. 2º Dois de novo.")).toThrow(ErroNormas);
     // Menos artigos do que a fonte tinha na conferência: texto cortado.
