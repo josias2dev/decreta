@@ -1,8 +1,9 @@
 /** O pedido de peça que vai à IA: o mesmo na tela Gerar peça e no rascunho preparado sozinho. */
-import { formatarDia } from "@decreta/core";
-import { analises, escritorios, prazos, processos, type Database, type Tx } from "@decreta/db";
+import { extrairCitacoes, formatarDia } from "@decreta/core";
+import { analises, escritorios, pecas, prazos, processos, withTenant, type Database, type Tx, type VerificacaoDaPeca } from "@decreta/db";
 import { jeitoParaPeca, pontosEmTexto, type Briefing, type LeituraDaPecaContraria, type PedidoDePeca, type TipoDePeca } from "@decreta/ia";
 import { and, desc, eq } from "drizzle-orm";
+import { hashDoTexto, resumoDaVerificacao, verificarCitacoes, type CitacaoVerificada, type DepsDoAcervo } from "./acervo.ts";
 import { calculosParaPeca } from "./calculos.ts";
 import { contextoParaIa } from "./contexto.ts";
 import { modelosParaPeca } from "./modelos.ts";
@@ -85,4 +86,34 @@ export async function montarPedidoDePeca(
       calculos: await calculosParaPeca(tx, p.id, tipo.id),
     },
   };
+}
+
+/**
+ * "Verificar peça": cada citação do texto com o selo, conferida no acervo, e a
+ * verificação guardada na peça com a impressão do texto. É o caminho do botão, e
+ * também o de gerar e de aplicar um ajuste. Falha da conferência sobe.
+ */
+export async function verificarPeca(deps: DepsDoAcervo, organizationId: string, pecaId: string, texto: string): Promise<VerificacaoDaPeca> {
+  return guardarVerificacao(deps.db, organizationId, pecaId, texto, await verificarCitacoes(deps, organizationId, texto));
+}
+
+/**
+ * Ao fim de gerar e de ajustar: nenhuma peça fica sem verificação. Se a conferência
+ * falhar, cada citação sai como não verificada, o mesmo recuo do Perguntar
+ * (`citacoesDoTexto`). Nunca lança.
+ */
+export async function verificarPecaSemFalhar(deps: DepsDoAcervo, organizationId: string, pecaId: string, texto: string): Promise<void> {
+  try {
+    await verificarPeca(deps, organizationId, pecaId, texto);
+  } catch (err) {
+    deps.log?.("as citações da peça não foram conferidas", { pecaId, error: err instanceof Error ? err.message : String(err) });
+    const citacoes: CitacaoVerificada[] = extrairCitacoes(texto).map((c) => ({ chave: c.chave, trecho: c.trecho, inicio: c.inicio, selo: "nao_verificada", motivo: "Não deu para conferir agora. Confira na fonte antes de usar.", texto: null, fonte: null }));
+    await guardarVerificacao(deps.db, organizationId, pecaId, texto, citacoes).catch((e) => deps.log?.("a verificação da peça não foi gravada", { pecaId, error: e instanceof Error ? e.message : String(e) }));
+  }
+}
+
+async function guardarVerificacao(db: Database, organizationId: string, pecaId: string, texto: string, citacoes: CitacaoVerificada[]): Promise<VerificacaoDaPeca> {
+  const verificacao: VerificacaoDaPeca = { em: new Date().toISOString(), hashDoTexto: hashDoTexto(texto), resumo: resumoDaVerificacao(citacoes), citacoes };
+  await withTenant(db, organizationId, (tx) => tx.update(pecas).set({ verificacao }).where(eq(pecas.id, pecaId)));
+  return verificacao;
 }

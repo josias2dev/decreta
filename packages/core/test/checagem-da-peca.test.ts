@@ -6,6 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { checarPeca, forcaSemBase, fraseAntesDaMarca } from "../src/checagem-da-peca.ts";
+import { extrairCitacoes } from "../src/citacoes.ts";
 
 const tipos = (texto: string) => checarPeca(texto).map((p) => p.tipo);
 const trechos = (texto: string) => checarPeca(texto).map((p) => p.trecho);
@@ -188,6 +189,34 @@ describe("a frase que o julgado sustenta", () => {
     const texto = "Primeira frase do parágrafo. O atraso gera mero aborrecimento. [JURISPRUDÊNCIA: tese]";
     expect(fraseAntesDaMarca(texto, texto.indexOf("["))).toBe("O atraso gera mero aborrecimento.");
     expect(fraseAntesDaMarca("Outro parágrafo.\n\n[JURISPRUDÊNCIA: tese]", 18)).toBeNull();
+  });
+});
+
+describe("artigo de lei que a verificação não confirmou", () => {
+  const TEXTO = "Aplica-se o art. 927, § 5º, do CPC, e o art. 9.999 do CPC nada diz. A Súmula 9999 do STJ também não.";
+  const [cpc, inexistente, sumula] = [...extrairCitacoes(TEXTO)].sort((a, b) => a.inicio - b.inicio);
+  const MOTIVO = "Este dispositivo não aparece no texto compilado do Código de Processo Civil (2015) (CPC). Confira na fonte antes de usar.";
+  const citacoes = [
+    { chave: cpc!.chave, selo: "verificada" as const, motivo: "Em vigor." },
+    { chave: inexistente!.chave, selo: "nao_verificada" as const, motivo: MOTIVO },
+    { chave: sumula!.chave, selo: "nao_verificada" as const, motivo: "Não está no Banco Nacional de Precedentes." },
+  ];
+
+  test("o artigo com selo de não verificado vira pendência, no ponto do texto; o verificado e a súmula, não", () => {
+    const pontos = checarPeca(TEXTO, { citacoes }).filter((p) => p.tipo === "artigo_nao_verificado");
+    expect(pontos.map((p) => [p.trecho, p.mensagem])).toEqual([["art. 9.999 do CPC", `Artigo não verificado: art. 9.999 do CPC. ${MOTIVO}`]]);
+    expect(TEXTO.slice(pontos[0]!.inicio, pontos[0]!.fim)).toBe("art. 9.999 do CPC");
+  });
+
+  test("o texto editado depois da verificação: o artigo é achado onde está agora", () => {
+    const editado = `Preâmbulo novo.\n\n${TEXTO}`;
+    const [ponto] = checarPeca(editado, { citacoes }).filter((p) => p.tipo === "artigo_nao_verificado");
+    expect(editado.slice(ponto!.inicio, ponto!.fim)).toBe("art. 9.999 do CPC");
+  });
+
+  test("sem verificação, ou na demonstração (que só confere no acervo guardado), não conta", () => {
+    expect(checarPeca(TEXTO).some((p) => p.tipo === "artigo_nao_verificado")).toBe(false);
+    expect(checarPeca(TEXTO, { citacoes, demonstracao: true }).some((p) => p.tipo === "artigo_nao_verificado")).toBe(false);
   });
 });
 

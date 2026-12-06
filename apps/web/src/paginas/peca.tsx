@@ -178,7 +178,7 @@ export function PecaPage() {
   }
 
   const salvar = useMutation({
-    mutationFn: async (corpo: { texto?: string; situacao?: "rascunho" | "revisada" }) => {
+    mutationFn: async (corpo: { texto?: string; situacao?: "rascunho" | "revisada"; ajuste?: true }) => {
       if (pecaId) return api(`/pecas/${pecaId}`, { method: "PUT", json: corpo });
       // Primeira vez, escrita à mão: cria a peça.
       const r = await api<{ id: string }>("/pecas/manual", { json: { processoId: prep.data!.processo.id, prazoId: prep.data!.prazo?.id ?? null, tipo, texto: corpo.texto ?? "" } });
@@ -262,7 +262,7 @@ export function PecaPage() {
   const revisando = salvar.isPending && salvar.variables?.situacao === "revisada";
   // A checagem roda no texto que está na tela, inclusive enquanto a pessoa edita.
   const textoDaChecagem = edicao ?? texto;
-  const pontos = gerando ? [] : pontosAntesDeProtocolar(textoDaChecagem, salva?.partes ?? p.partes ?? [], salva);
+  const pontos = gerando ? [] : pontosAntesDeProtocolar(textoDaChecagem, salva?.partes ?? p.partes ?? [], salva, !!eu.data?.escritorio.demonstracao);
   // Não bloqueia o download: mostra o que está em aberto, e baixar continua a um clique.
   const avisarAntesDeBaixar = (e: MouseEvent) => {
     if (!pontos.length) return;
@@ -375,7 +375,7 @@ export function PecaPage() {
   const antes = textoDaChecagem.trim() && !gerando && <AntesDeProtocolar pontos={pontos} aoIr={irAoPonto} />;
   const fatos = podeAvaliar && salva && <FatosDaPeca conferencia={salva.conferencia} conferindo={conferindo} iaLigada={iaLigada} aoConferir={() => void conferirFatos(pecaId!)} aoAbrir={setFatoAberto} />;
   const julgados = podeAvaliar && salva && <JulgadosDaPeca pecaId={pecaId!} texto={texto} julgados={salva.julgados} aoInserir={() => void qc.invalidateQueries({ queryKey: ["peca", pecaId] })} />;
-  const ajuste = podeAvaliar && salva && iaLigada && <AjusteDaPecaPainel pecaId={pecaId!} texto={texto} aoAplicar={(novo) => salvar.mutate({ texto: novo })} aplicando={salvar.isPending} />;
+  const ajuste = podeAvaliar && salva && iaLigada && <AjusteDaPecaPainel pecaId={pecaId!} texto={texto} aoAplicar={(novo) => salvar.mutate({ texto: novo, ajuste: true })} aplicando={salvar.isPending} />;
   const dialogos = (
     <>
       <DialogoDoFato fato={fatoAberto} aoFechar={() => setFatoAberto(null)} />

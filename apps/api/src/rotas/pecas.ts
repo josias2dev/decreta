@@ -1,5 +1,5 @@
 import { aplicarTrocas, checarPeca, conferirEstrategia, extrairCitacoes, type EstrategiaBruta, type EstrategiaDaPeca } from "@decreta/core";
-import { acervoDocumentos, analises, documentos, modelos, pecas, prazos, processos, revisoesDePeca, withTenant, type VerificacaoDaPeca } from "@decreta/db";
+import { acervoDocumentos, analises, documentos, modelos, pecas, prazos, processos, revisoesDePeca, withTenant } from "@decreta/db";
 import { MIME_DOCX, nomeDoArquivo } from "@decreta/documentos";
 import { ajustarPeca, CATALOGO, colherChamadas, GRUPOS_DE_PECA, gerarPeca, IaRecusou, impressao, pecaParaPrazo, proporEstrategia, RODAPE_IA, tipoDePeca, type ChamadaDaIa, type Ia } from "@decreta/ia";
 import { procedenciaDe } from "../servicos/procedencia.ts";
@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { registrar } from "../auditoria.ts";
-import { hashDoTexto, resumoDaVerificacao, verificarCitacoes } from "../servicos/acervo.ts";
+import { hashDoTexto } from "../servicos/acervo.ts";
 import { analisar } from "../servicos/analises.ts";
 import { paraQualificar, qualificacaoDasPartes } from "../servicos/cadastros.ts";
 import { calculosParaPeca } from "../servicos/calculos.ts";
@@ -15,7 +15,7 @@ import { ClienteSemIa, contextoParaIa, semIa } from "../servicos/contexto.ts";
 import { conferirFatosDaPeca, fontesDaPeca, TextoMudou } from "../servicos/fatos-da-peca.ts";
 import { buscarJulgados, ForaDoAcervo, marcaDaTese, montarJulgados } from "../servicos/julgados-da-peca.ts";
 import { modelosParaPeca } from "../servicos/modelos.ts";
-import { montarPedidoDePeca, sobreOCaso } from "../servicos/pecas.ts";
+import { montarPedidoDePeca, sobreOCaso, verificarPeca, verificarPecaSemFalhar } from "../servicos/pecas.ts";
 import { pessoasDoEscritorio } from "../servicos/pessoas.ts";
 import { docxNoTimbre, timbreDoEscritorio } from "../servicos/timbre.ts";
 import { comLimiteDaIa, corpo, falha, iaDaRota, id, ip, tenant, type Ambiente, type C, type DepsDasRotas } from "./base.ts";
@@ -150,11 +150,14 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
    */
   app.post("/pecas/:id/conferir-fatos", comLimiteDaIa(deps), async (c) => {
     const pecaId = id(c);
+    const [antes] = await tenant(c, deps, (tx) => tx.select({ texto: pecas.texto, verificacao: pecas.verificacao }).from(pecas).where(eq(pecas.id, pecaId)));
     const r = await conferirFatosDaPeca({ db, ia: c.get("ia") ?? null, log: deps.log }, c.get("orgId"), pecaId, c.req.raw.signal).catch((err) => {
       if (err instanceof TextoMudou) falha(409, "texto_mudou", "O texto mudou enquanto a conferência rodava. Confira de novo.");
       throw err;
     });
     if (!r) falha(404, "nao_encontrado");
+    // As marcas que a conferência pôs mudaram o texto: a verificação que valia continua valendo para o texto marcado.
+    if (antes && r.texto !== antes.texto && antes.verificacao?.hashDoTexto === hashDoTexto(antes.texto)) await verificarPecaSemFalhar({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), pecaId, r.texto);
     await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.fatos_conferidos", detalhes: { pecaId, ...r.conferencia.resumo, avisos: r.conferencia.avisos.length }, ip: ip(c) }, deps.log);
     return c.json({ texto: r.texto, conferencia: { ...r.conferencia, atual: true } });
   });
@@ -274,11 +277,9 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     const pecaId = id(c);
     const [peca] = await tenant(c, deps, (tx) => tx.select({ texto: pecas.texto }).from(pecas).where(eq(pecas.id, pecaId)));
     if (!peca) falha(404, "nao_encontrado");
-    const citacoes = await verificarCitacoes({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), peca.texto);
-    const verificacao: VerificacaoDaPeca = { em: new Date().toISOString(), hashDoTexto: hashDoTexto(peca.texto), resumo: resumoDaVerificacao(citacoes), citacoes };
-    await tenant(c, deps, (tx) => tx.update(pecas).set({ verificacao }).where(eq(pecas.id, pecaId)));
+    const verificacao = await verificarPeca({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), pecaId, peca.texto);
     await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.verificada", detalhes: { pecaId, ...verificacao.resumo }, ip: ip(c) }, deps.log);
-    return c.json({ verificadaEm: verificacao.em, resumo: verificacao.resumo, citacoes });
+    return c.json({ verificadaEm: verificacao.em, resumo: verificacao.resumo, citacoes: verificacao.citacoes });
   });
 
   /** As duas versões de uma revisão: a que a IA entregou e a que a pessoa revisou. */
@@ -352,11 +353,13 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
    * Salva o texto, o título ou a situação. Marcar como revisada grava quem e
    * quando, e guarda no registro a versão da IA e a revisada; mudar o texto de
    * uma peça revisada a devolve a rascunho, porque a revisão vale para o texto
-   * que a pessoa leu.
+   * que a pessoa leu. Com `ajuste`, o texto veio de um ajuste da IA aplicado: as
+   * citações são conferidas de novo, como ao fim de gerar. A edição à mão não
+   * confere: a verificação caduca até alguém verificar.
    */
   app.put("/pecas/:id", async (c) => {
     const pecaId = id(c);
-    const b = await corpo(c, z.object({ texto: z.string().max(400_000).optional(), titulo: z.string().trim().min(2).max(300).optional(), situacao: z.enum(["rascunho", "revisada"]).optional() }));
+    const { ajuste, ...b } = await corpo(c, z.object({ texto: z.string().max(400_000).optional(), titulo: z.string().trim().min(2).max(300).optional(), situacao: z.enum(["rascunho", "revisada"]).optional(), ajuste: z.literal(true).optional() }));
     const r = await tenant(c, deps, async (tx) => {
       const [atual] = await tx.select({ texto: pecas.texto, situacao: pecas.situacao, textoGerado: pecas.textoGerado, procedencia: pecas.procedencia }).from(pecas).where(eq(pecas.id, pecaId));
       if (!atual) return null;
@@ -379,6 +382,7 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
       return { situacao: valores.situacao ?? atual.situacao, revisao };
     });
     if (!r) falha(404, "nao_encontrado");
+    if (ajuste && b.texto !== undefined) await verificarPecaSemFalhar({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), pecaId, b.texto);
     if (r.revisao) await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.revisada", detalhes: { pecaId, ...r.revisao }, ip: ip(c) }, deps.log);
     return c.json({ ok: true, situacao: r.situacao });
   });
@@ -393,7 +397,7 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     });
     const docx = await docxNoTimbre(deps.arquivos, timbre, { titulo: peca.titulo, texto: peca.texto });
     // A checagem não barra o download, mas fica registrado o que estava em aberto.
-    await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.baixada", detalhes: { pecaId, pendencias: checarPeca(peca.texto, { partes }).length }, ip: ip(c) }, deps.log);
+    await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.baixada", detalhes: { pecaId, pendencias: checarPeca(peca.texto, { partes, citacoes: peca.verificacao?.hashDoTexto === hashDoTexto(peca.texto) ? peca.verificacao.citacoes : undefined, demonstracao: c.get("demonstracao") }).length }, ip: ip(c) }, deps.log);
     return new Response(docx, {
       headers: {
         "content-type": MIME_DOCX,
@@ -458,6 +462,8 @@ function transmitirPeca(c: C, deps: DepsDasRotas, ia: Ia, pecaId: string, pedido
         controller.enqueue(encoder.encode(aviso));
       } finally {
         await gravar(true);
+        // A peça nasce verificada: o texto só termina de chegar depois do selo de cada citação.
+        await verificarPecaSemFalhar({ db: deps.db, fetch: deps.captura.fetch, log: deps.log }, orgId, pecaId, texto);
         controller.close();
       }
     },

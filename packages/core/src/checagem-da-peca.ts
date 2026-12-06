@@ -10,7 +10,14 @@
 import { extrairCitacoes } from "./citacoes.ts";
 import { AVISO_DE_QUEDA, blocosComPosicao, ehCampoEmBranco, ETIQUETA_INTERNA } from "./peca.ts";
 
-export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao";
+export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao" | "artigo_nao_verificado";
+
+/** Uma citação como a verificação da peça deixou: a chave, o selo e o porquê. */
+export interface CitacaoComSelo {
+  chave: string;
+  selo: "verificada" | "com_ressalva" | "nao_verificada";
+  motivo: string;
+}
 
 export interface PontoDaPeca {
   tipo: TipoDoPonto;
@@ -149,7 +156,13 @@ function qualificacao(texto: string, partes: readonly ParteDoCadastro[]): Achado
   return achados;
 }
 
-export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCadastro[] } = {}): PontoDaPeca[] {
+/**
+ * `citacoes`: a verificação que vale para este texto (a atual). O artigo de lei
+ * que ela deixou como não verificado vira pendência, achado pela chave onde está
+ * agora. Na demonstração não conta: ela só confere no acervo guardado, que ainda
+ * tem poucas leis.
+ */
+export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCadastro[]; citacoes?: readonly CitacaoComSelo[]; demonstracao?: boolean } = {}): PontoDaPeca[] {
   const achados: Achado[] = [];
 
   for (const m of texto.matchAll(/\[(COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA)\s*:?\s*([^\]\n]*)\]/g)) {
@@ -187,6 +200,14 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
   }
 
   if (opcoes.partes?.length) achados.push(...qualificacao(texto, opcoes.partes));
+
+  if (opcoes.citacoes?.length && !opcoes.demonstracao) {
+    const naoVerificados = new Map(opcoes.citacoes.filter((c) => c.selo === "nao_verificada").map((c) => [c.chave, c.motivo]));
+    for (const c of extrairCitacoes(texto)) {
+      const motivo = c.tipo === "dispositivo" ? naoVerificados.get(c.chave) : undefined;
+      if (motivo !== undefined) achados.push({ tipo: "artigo_nao_verificado", trecho: c.trecho, inicio: c.inicio, mensagem: `Artigo não verificado: ${c.trecho}. ${motivo}` });
+    }
+  }
 
   // Um trecho pode cair em duas regras: fica a que começa antes (e, empatando, a mais longa).
   const ordenados = achados.sort((a, b) => a.inicio - b.inicio || b.trecho.length - a.trecho.length);

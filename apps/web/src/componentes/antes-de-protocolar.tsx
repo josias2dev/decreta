@@ -30,12 +30,14 @@ const ICONES: Record<TipoNaLista, LucideIcon> = {
   conferencia: Link2Off,
 };
 
-const TIPO_DO_PONTO = { completar: "falta", colchete: "falta", campo_vazio: "falta", jurisprudencia: "julgado", a_comprovar: "fato", frase_quebrada: "frase", marca_interna: "marca", forca_sem_citacao: "julgado", qualificacao: "parte" } as const;
+const TIPO_DO_PONTO = { completar: "falta", colchete: "falta", campo_vazio: "falta", jurisprudencia: "julgado", a_comprovar: "fato", frase_quebrada: "frase", marca_interna: "marca", forca_sem_citacao: "julgado", qualificacao: "parte", artigo_nao_verificado: "julgado" } as const;
 
 /** Tudo que está em aberto, na ordem do texto. O que vale para a peça inteira vem primeiro. */
-export function pontosAntesDeProtocolar(texto: string, partes: readonly ParteDoCadastro[], peca: Peca | undefined): PontoNaLista[] {
+export function pontosAntesDeProtocolar(texto: string, partes: readonly ParteDoCadastro[], peca: Peca | undefined, demonstracao = false): PontoNaLista[] {
   if (!texto.trim()) return [];
-  const pontos: PontoNaLista[] = checarPeca(texto, { partes })
+  // Só a verificação do texto salvo conta: a que caducou não diz nada do texto de agora.
+  const citacoes = peca?.verificacao?.atual ? peca.verificacao.citacoes : undefined;
+  const pontos: PontoNaLista[] = checarPeca(texto, { partes, citacoes, demonstracao })
     // O aviso do julgado fora do acervo, abaixo, diz mais que a marca.
     .filter((p) => !(p.tipo === "a_comprovar" && p.trecho.includes("julgado fora do acervo") && peca?.conferencia?.atual))
     .map((p) => ({ chave: `${p.tipo}-${p.inicio}`, tipo: TIPO_DO_PONTO[p.tipo], mensagem: p.mensagem, inicio: p.inicio, fim: p.fim }));
