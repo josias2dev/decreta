@@ -26,6 +26,18 @@ Decisão do Josias em 06/12/2026: todo o plano será implementado com o modelo O
 - Confere no código o que este plano afirma antes de se apoiar nele: os nomes de função são de 06/12/2026 e podem ter mudado.
 - Mantém todo texto visível em português do Brasil, com acentuação, e não usa dado real de cliente em teste nem em caso do conjunto-ouro.
 
+## Andamento
+
+Em 06/12/2026, no `main`:
+
+- **Feitas:** fases 0, 1, 2, 5, 6, 7 e 8a, mais o acabamento da 5 (formas novas no extrator, marcas em amarelo) e o rascunho automático e o julgado inserido também verificados.
+- **Esperando a MP-5 entrar no `main`:** fases 3 e 4. Elas mexem nos mesmos arquivos do Perguntar.
+- **Dependem de pessoa:** 8b (súmulas e OJs do TST copiadas à mão; o site proíbe robô) e 9 (o gabarito do experimento é feito por advogado, e o gateway precisa estar acessível).
+- **Pedem plano próprio:** 8c (ementas e íntegras do STJ).
+- **Fora por decisão:** 8d (fonte paga).
+- **Ficou de fora:** a Lei 8.213/1991, porque a fonte traz o art. 73-A duas vezes e a lei não entra pela metade.
+- **Não verificado:** `bun run avaliar` não rodou (o gateway desta máquina não responde) e as telas novas não foram abertas no navegador.
+
 ## Resumo
 
 1. O Decreta já cumpre a regra da conversa para **jurisprudência**: a IA não escreve número de súmula, tema ou processo. Ela aponta a chave de um documento que o servidor recuperou, e o servidor monta a citação do banco e põe o selo.
