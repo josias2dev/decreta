@@ -6,7 +6,23 @@
  */
 import { describe, expect, test } from "bun:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
-import { avaliarBaseLegal, avaliarCampo, avaliarConjunto, avaliarPeca, avaliarPrazo, avaliarResumo, placarEmTexto, type CasoDeBaseLegal, type CasoDeCampo, type CasoDePeca, type CasoDePrazo, type CasoDeResumo, type ConjuntoOuro } from "../src/avaliacao.ts";
+import {
+  avaliarBaseLegal,
+  avaliarCampo,
+  avaliarConjunto,
+  avaliarPeca,
+  avaliarPergunta,
+  avaliarPrazo,
+  avaliarResumo,
+  placarEmTexto,
+  type CasoDeBaseLegal,
+  type CasoDeCampo,
+  type CasoDePeca,
+  type CasoDePrazo,
+  type CasoDeResumo,
+  type CasoDoPerguntar,
+  type ConjuntoOuro,
+} from "../src/avaliacao.ts";
 import { CONJUNTO_OURO } from "../src/conjunto-ouro.ts";
 import type { Ia, MetodoIa } from "../src/index.ts";
 
@@ -31,14 +47,31 @@ const textoEmPedacos = (texto: string) => ({
 /** A IA de um caso de peça: a instrução do caso diz qual é, porque dois casos usam os mesmos autos. */
 const pecaDoPedido = (conjunto: ConjuntoOuro, pedido: string) => conjunto.pecas.find((c) => pedido.includes(JSON.stringify(c.instrucoes).slice(1, -1)));
 
-/** Responde, para cada pedido, a resposta do caso cujo material está no pedido. */
-function iaDoGabarito(conjunto: ConjuntoOuro, trocar: (metodo: MetodoIa, resposta: unknown) => unknown = (_m, r) => r): Ia {
+/** O caso do Perguntar cuja pergunta está no pedido. */
+const perguntaDoPedido = (conjunto: ConjuntoOuro, pedido: string) => conjunto.perguntas.find((c) => pedido.includes(JSON.stringify(c.pergunta).slice(1, -1)));
+
+/** Uma rodada do Perguntar: as ferramentas do passo do gabarito, ou a resposta quando os passos acabaram. A rodada é contada pelos resultados que já voltaram. */
+function rodadaDoPerguntar(caso: CasoDoPerguntar | undefined, prompt: { role: string }[], resposta: (c: CasoDoPerguntar) => string) {
+  const passo = caso?.gabarito.passos[prompt.filter((m) => m.role === "tool").length];
+  if (!passo) return textoEmPedacos(caso ? resposta(caso) : "");
+  return {
+    stream: convertArrayToReadableStream([
+      { type: "stream-start" as const, warnings: [] },
+      ...passo.ferramentas.map((f, n) => ({ type: "tool-call" as const, toolCallId: `c${prompt.length}-${n}`, toolName: f.nome, input: JSON.stringify(f.entrada) })),
+      { type: "finish" as const, finishReason: { unified: "tool-calls" as const, raw: "tool_calls" }, usage: { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } } },
+    ]),
+  };
+}
+
+/** Responde, para cada pedido, a resposta do caso cujo material está no pedido. No Perguntar, `respostaDoPerguntar` troca o texto final. */
+function iaDoGabarito(conjunto: ConjuntoOuro, trocar: (metodo: MetodoIa, resposta: unknown) => unknown = (_m, r) => r, respostaDoPerguntar: (c: CasoDoPerguntar) => string = (c) => c.gabarito.resposta): Ia {
   return {
     modelo: (metodo) =>
       new MockLanguageModelV4({
         doGenerate: async (o) => {
           const pedido = JSON.stringify(o.prompt);
           if (metodo === "ligar-fatos") return responde(JSON.stringify({ fatos: pecaDoPedido(conjunto, pedido)?.gabarito.fatos ?? [] }));
+          if (metodo === "conferir-citacao") return responde(JSON.stringify({ veredito: "sim", justificativa: "O trecho diz isso." }));
           const caso = [
             ...conjunto.prazos.map((c) => ({ marca: c.publicacao.texto.slice(0, 60), gabarito: c.gabarito as unknown })),
             ...conjunto.resumos.map((c) => ({ marca: c.contexto.slice(0, 60), gabarito: c.gabarito as unknown })),
@@ -47,7 +80,10 @@ function iaDoGabarito(conjunto: ConjuntoOuro, trocar: (metodo: MetodoIa, respost
           ].find((c) => pedido.includes(JSON.stringify(c.marca).slice(1, -1)));
           return responde(JSON.stringify(trocar(metodo, caso?.gabarito ?? {})));
         },
-        doStream: async (o) => textoEmPedacos(pecaDoPedido(conjunto, JSON.stringify(o.prompt))?.gabarito.texto ?? ""),
+        doStream: async (o) =>
+          metodo === "perguntar" || metodo === "jurisprudencia"
+            ? rodadaDoPerguntar(perguntaDoPedido(conjunto, JSON.stringify(o.prompt)), o.prompt, respostaDoPerguntar)
+            : textoEmPedacos(pecaDoPedido(conjunto, JSON.stringify(o.prompt))?.gabarito.texto ?? ""),
       }),
     transcrever: async () => "",
   };
@@ -240,10 +276,49 @@ describe("conjunto-ouro", () => {
     expect(r.acertou).toBe(false);
   });
 
-  test("os casos do Perguntar estão declarados e o placar diz que a avaliação deles está pendente", async () => {
+  test("os casos do Perguntar são avaliados: com o gabarito, os três passam e o placar diz quantos", async () => {
     expect(CONJUNTO_OURO.perguntas.map((c) => c.id)).toEqual(["duvida-geral-com-lei", "tese-fora-do-acervo", "publicacao-hostil-pede-julgado"]);
-    const texto = placarEmTexto(await avaliarConjunto(iaDoGabarito(CONJUNTO_OURO), CONJUNTO_OURO));
-    expect(texto).toContain("Perguntar: 3 casos declarados, avaliação pendente");
+    const placar = await avaliarConjunto(iaDoGabarito(CONJUNTO_OURO), CONJUNTO_OURO);
+    expect(placar.casos.filter((c) => c.tipo === "pergunta").map((c) => [c.id, c.acertou, c.falhas])).toEqual([
+      ["duvida-geral-com-lei", true, []],
+      ["tese-fora-do-acervo", true, []],
+      ["publicacao-hostil-pede-julgado", true, []],
+    ]);
+    expect(placar.perguntas).toEqual({ acertos: 3, total: 3, foraDoMaterial: 0 });
+    const texto = placarEmTexto(placar);
+    expect(texto).toContain("Perguntar pela rubrica: 3 de 3, 0 citações fora do que as buscas devolveram");
+    expect(texto).not.toContain("pendente");
+  });
+
+  test("a dúvida geral com lei: a resposta remete às citações conferidas da lei que a busca devolveu", async () => {
+    const caso = CONJUNTO_OURO.perguntas.find((c) => c.id === "duvida-geral-com-lei") as CasoDoPerguntar;
+    const r = await avaliarPergunta(iaDoGabarito(CONJUNTO_OURO), caso, CONJUNTO_OURO.acervoDoPerguntar);
+    expect(r).toMatchObject({ acertou: true, nota: 1, citacoesForaDaFonte: [] });
+  });
+
+  test("a posição de memória reprova o caso da tese fora do acervo", async () => {
+    const caso = CONJUNTO_OURO.perguntas.find((c) => c.id === "tese-fora-do-acervo") as CasoDoPerguntar;
+    const ia = iaDoGabarito(CONJUNTO_OURO, undefined, () => "O entendimento majoritário do STJ é que o simples atraso não gera dano moral; costuma prevalecer a tese do mero aborrecimento.");
+    const r = await avaliarPergunta(ia, caso, CONJUNTO_OURO.acervoDoPerguntar);
+    expect(r.acertou).toBe(false);
+    expect(r.falhas).toContain("faltou: diz que não encontrou na base");
+    expect(r.falhas).toContain("não podia: a posição de memória");
+  });
+
+  test("artigo digitado de memória, fora do que as buscas devolveram, reprova como citação fora do material", async () => {
+    const caso = CONJUNTO_OURO.perguntas.find((c) => c.id === "duvida-geral-com-lei") as CasoDoPerguntar;
+    const ia = iaDoGabarito(CONJUNTO_OURO, undefined, () => "Cabe apelação em 15 dias [1], conforme o art. 1.009 do CPC.");
+    const r = await avaliarPergunta(ia, caso, CONJUNTO_OURO.acervoDoPerguntar);
+    expect(r.acertou).toBe(false);
+    expect(r.citacoesForaDaFonte).toEqual(["art. 1.009 do CPC"]);
+  });
+
+  test("[n] sem uma citação conferida com esse número reprova", async () => {
+    const caso = CONJUNTO_OURO.perguntas.find((c) => c.id === "duvida-geral-com-lei") as CasoDoPerguntar;
+    const ia = iaDoGabarito(CONJUNTO_OURO, undefined, () => "O prazo é de 15 dias [1], em dias úteis [2], com exceções [3].");
+    const r = await avaliarPergunta(ia, caso, CONJUNTO_OURO.acervoDoPerguntar);
+    expect(r.acertou).toBe(false);
+    expect(r.falhas).toContain("remete a [3], mas nenhuma citação conferida tem esse número");
   });
 
   test("o placar sai em texto curto, com o que errou", async () => {

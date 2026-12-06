@@ -60,13 +60,46 @@ export interface DocumentoDoAcervoNaIa {
   fonte: FonteDoAcervo;
 }
 
+export const filtroDeLeis = z.object({
+  busca: z.string().trim().min(3).max(200).describe('Palavras do que a lei diz, de 2 a 6: "prazo para interpor recurso", "feriado local comprovação recurso".'),
+  lei: z
+    .string()
+    .trim()
+    .regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, 'use a sigla em maiúsculas: "CPC", "CC", "CF", "CDC", "CLT", "LEI-9099-1995"')
+    .optional()
+    .describe('Só desta lei: "CPC", "CC", "CF", "CDC", "CLT", "LEI-9099-1995". Sem ela, todas as guardadas.'),
+  limite: z.number().int().min(1).max(20).optional().describe("Quantos dispositivos no máximo. Padrão 8."),
+});
+export type FiltroDeLeis = z.infer<typeof filtroDeLeis>;
+
+/** Um dispositivo de lei do acervo, como a IA e a tela veem. */
+export interface DispositivoNaIa {
+  /** O que a IA usa para citar: "dispositivo:CPC:art1003_par5". */
+  chave: string;
+  /** Montado pelo servidor: "art. 1.003, § 5º, do CPC". */
+  rotulo: string;
+  /** A redação em vigor, como está guardada. */
+  texto: string;
+  revogado: boolean;
+  vigencia: { desde: string | null; ate: string | null; soRedacaoAtual: boolean };
+  fonte: FonteDoAcervo;
+}
+
+/** A chave de súmula, tema ou precedente: "sumula:STJ:302". */
+const CHAVE_DE_PRECEDENTE = String.raw`(?!dispositivo:)[a-z_]+:[A-Z0-9]+:\d+`;
+/** A chave de dispositivo, como o acervo de leis guarda: "dispositivo:CPC:art1003_par6", "dispositivo:CC:art927_par1u", "dispositivo:LEI-9099-1995:art42". */
+const CHAVE_DE_DISPOSITIVO = String.raw`dispositivo:[A-Z0-9]+(?:-[A-Z0-9]+)*:art\d+(?:-[A-Z])*(?:_(?:par1u|(?:par|inc|ali)\d+(?:-[A-Z])*))*`;
+/** É chave de dispositivo de lei (veio de buscarLei). */
+export const ehChaveDeDispositivo = (chave: string) => chave.startsWith("dispositivo:");
+
 export const pedidoDeCitacao = z.object({
   chave: z
     .string()
     .trim()
-    .regex(/^[a-z_]+:[A-Z0-9]+:\d+$/, 'use a chave como veio de buscarJurisprudencia: "tema:STJ:952"')
-    .describe('A chave do documento, como veio de buscarJurisprudencia: "sumula:STJ:302".'),
-  trecho: z.string().trim().min(20).max(1000).describe("O trecho da tese que sustenta a afirmação, copiado letra por letra do texto que veio da busca."),
+    .max(120)
+    .regex(new RegExp(`^(?:${CHAVE_DE_PRECEDENTE}|${CHAVE_DE_DISPOSITIVO})$`), 'use a chave como veio de buscarJurisprudencia ("tema:STJ:952") ou de buscarLei ("dispositivo:CPC:art1003_par5")')
+    .describe('A chave do documento, como veio de buscarJurisprudencia ("sumula:STJ:302") ou de buscarLei ("dispositivo:CPC:art1003_par5").'),
+  trecho: z.string().trim().min(20).max(1000).describe("O trecho da tese ou do artigo que sustenta a afirmação, copiado letra por letra do texto que veio da busca."),
   afirmacao: z.string().trim().min(10).max(600).describe("A afirmação da sua resposta que o trecho sustenta, numa frase."),
 });
 export type PedidoDeCitacao = z.infer<typeof pedidoDeCitacao>;

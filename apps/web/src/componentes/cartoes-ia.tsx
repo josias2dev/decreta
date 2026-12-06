@@ -8,6 +8,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { Link } from "@tanstack/react-router";
 import {
   Banknote,
+  BookOpen,
   CalendarDays,
   CalendarPlus,
   Check,
@@ -99,6 +100,7 @@ const ICONE: Record<string, LucideIcon> = {
   contarPrazo: Hourglass,
   proporTarefa: ListTodo,
   buscarJurisprudencia: Scale,
+  buscarLei: BookOpen,
   citar: ShieldCheck,
 };
 
@@ -123,6 +125,7 @@ const LENDO: Record<string, string> = {
   contarPrazo: "Contando o prazo",
   proporTarefa: "Preparando a tarefa",
   buscarJurisprudencia: "Buscando no acervo",
+  buscarLei: "Buscando na lei",
   citar: "Conferindo a citação",
 };
 
@@ -192,6 +195,8 @@ export function rotuloDoPasso(f: Ferramenta, escrevendo = false): string {
       return "Prazo contado";
     case "proporTarefa":
       return "Tarefa pronta";
+    case "buscarLei":
+      return total === 0 ? "Nada na lei" : `Lei · ${plural(total ?? 0, "dispositivo", "dispositivos")}`;
     case "buscarJurisprudencia":
       return total === 0 ? "Nada no acervo" : `Acervo · ${plural(total ?? 0, "documento", "documentos")}`;
     case "citar": {
@@ -252,7 +257,7 @@ export function Passos({ ferramentas: todas, escrevendo = false }: { ferramentas
 /* ------------------------------------------------------------------ */
 
 /** A busca no acervo e as citações aparecem na lista de citações da resposta, com o selo de cada uma. */
-const SEM_CARTAO = new Set(["verEquipe", "buscarJurisprudencia", "citar"]);
+const SEM_CARTAO = new Set(["verEquipe", "buscarJurisprudencia", "buscarLei", "citar"]);
 /** Busca que levou a abrir um item: o cartão do item basta. */
 const ABRE: Record<string, { busca: string; chave: string }> = {
   lerProcesso: { busca: "buscarProcessos", chave: "processoId" },

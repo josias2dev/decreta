@@ -96,7 +96,7 @@ describe("as instruções", () => {
     // A IA decide sozinha quando ir ao acervo: não há modo para a pessoa escolher.
     expect(j).toContain("consulte o acervo do Decreta com buscarJurisprudencia");
     expect(j).toContain("Pergunta só sobre o escritório (prazos, agenda, clientes) não precisa do acervo");
-    expect(j).toContain("Toda afirmação que se apoia num precedente passa por citar");
+    expect(j).toContain("Toda afirmação que se apoia num precedente ou num artigo de lei passa por citar");
     expect(j).toContain("remeta à citação só pelo número que citar devolveu, entre colchetes: [1], [2]");
     expect(j).toContain("Nunca escreva número de súmula, tema, processo, relator, órgão julgador nem data");
     expect(j).not.toContain("(confira)");

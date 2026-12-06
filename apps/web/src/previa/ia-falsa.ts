@@ -191,7 +191,7 @@ function responder(corpo: { texto?: string; conversaId?: string | null; refazer?
   const respostaId = novoId();
   const roteiro = escolher(pergunta.texto);
   // Como o servidor: a conversa vira de jurisprudência quando uma resposta vai ao acervo.
-  if (roteiro.ferramentas.some((f) => f.nome === "buscarJurisprudencia" || f.nome === "citar")) c.conversa.modo = "jurisprudencia";
+  if (roteiro.ferramentas.some((f) => f.nome === "buscarJurisprudencia" || f.nome === "buscarLei" || f.nome === "citar")) c.conversa.modo = "jurisprudencia";
   const partes: Parte[] = [];
   let gravada = false;
   const gravar = (parou: boolean) => {

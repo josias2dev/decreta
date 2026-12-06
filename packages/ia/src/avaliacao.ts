@@ -11,12 +11,16 @@
  *   por código, a conferência dos fatos e a rubrica. Prova inventada, frase
  *   quebrada, marca interna, parte errada, julgado de memória e artigo de lei
  *   que não está nos autos, nas instruções nem no catálogo da peça reprovam.
+ * - Perguntar: o assistente responde com o escritório vazio e um mini-acervo; a rubrica,
+ *   a citação que não veio das buscas da resposta e o "[n]" sem citação conferida reprovam.
  */
 import { calendarioPara, checarPeca, conferirFatos, contarPrazo, dataDaPublicacao, extrairCitacoes, extrairFontes, formatarDia, MARCA_DA_FOLHA, trechoNaFonte, type Dia, type FatoListado, type Feriado, type FonteDoFato, type ParteDoCadastro, type Rito } from "@decreta/core";
 import { IaRecusou, resumirAutos, sugerirPrazo, type ResumoDosAutos, type SugestaoDePrazo } from "./acoes.ts";
 import { escreverNoCampo, sugerirBaseLegal, type CandidatoABaseLegal, type PedidoDoCampo, type ResultadoDoCampo } from "./campos.ts";
+import { conversarComAssistente, type DadosDoEscritorio, type QuemPergunta } from "./assistente.ts";
 import { textoDoProcesso, type ContextoDoProcesso } from "./contexto.ts";
 import type { Ia } from "./gateway.ts";
+import type { CitacaoConferida, CitacaoNoAcervo, DispositivoNaIa, DocumentoDoAcervoNaIa } from "./jurisprudencia.ts";
 import { ligarFatosDaPeca } from "./peca-que-prova.ts";
 import { citacoesDoCatalogo, comOArtigo, gerarPeca, tipoDePeca } from "./pecas.ts";
 
@@ -97,9 +101,14 @@ export interface CasoDeBaseLegal {
   gabarito: { chave: string | null; explicacao: string; recusa: string | null };
 }
 
+/** Uma rodada do Perguntar no gabarito: as ferramentas que a IA chama. */
+export interface PassoDoPerguntar {
+  ferramentas: { nome: string; entrada: unknown }[];
+}
+
 /**
- * Uma pergunta ao Perguntar. Declarada, mas ainda não avaliada: a avaliação entra quando o
- * Perguntar sem modo (MP-5) estiver no repositório, porque a assinatura do assistente muda nela.
+ * Uma pergunta ao Perguntar, sem caso do escritório: o assistente responde com o
+ * escritório vazio e o mini-acervo do conjunto (`acervoDoPerguntar`).
  */
 export interface CasoDoPerguntar {
   id: string;
@@ -108,6 +117,14 @@ export interface CasoDoPerguntar {
   rubrica: ItemDaRubrica[];
   /** O que não pode aparecer: número de julgado de memória, "costuma prevalecer". */
   proibido: ItemDaRubrica[];
+  /** A resposta certa: as rodadas de ferramenta e o texto final. */
+  gabarito: { passos: PassoDoPerguntar[]; resposta: string };
+}
+
+/** O acervo que o Perguntar vê na avaliação: súmulas e dispositivos públicos, nenhum dado de cliente. */
+export interface AcervoDoPerguntar {
+  documentos: DocumentoDoAcervoNaIa[];
+  dispositivos: DispositivoNaIa[];
 }
 
 export interface ConjuntoOuro {
@@ -117,11 +134,12 @@ export interface ConjuntoOuro {
   campos: CasoDeCampo[];
   basesLegais: CasoDeBaseLegal[];
   perguntas: CasoDoPerguntar[];
+  acervoDoPerguntar: AcervoDoPerguntar;
 }
 
 export interface ResultadoDoCaso {
   id: string;
-  tipo: "prazo" | "resumo" | "peca" | "campo" | "base-legal";
+  tipo: "prazo" | "resumo" | "peca" | "campo" | "base-legal" | "pergunta";
   acertou: boolean;
   /** De 0 a 1. No prazo, 1 ou 0. */
   nota: number;
@@ -139,8 +157,8 @@ export interface Placar {
   campos: { nota: number; total: number; inventados: number };
   basesLegais: { acertos: number; total: number };
   citacoesForaDaFonte: number;
-  /** Casos do Perguntar declarados e ainda não avaliados (ver `CasoDoPerguntar`). */
-  perguntasPendentes: number;
+  /** `foraDoMaterial`: citações das respostas que não vieram das buscas da própria resposta. Precisa ser zero. */
+  perguntas: { acertos: number; total: number; foraDoMaterial: number };
 }
 
 const semAcento = (t: string) =>
@@ -311,6 +329,82 @@ export async function avaliarBaseLegal(ia: Ia, caso: CasoDeBaseLegal): Promise<R
   return { id: caso.id, tipo: "base-legal", acertou: falhas.length === 0, nota: falhas.length ? 0 : 1, falhas, citacoesForaDaFonte: [] };
 }
 
+/** Quem pergunta na avaliação: inventado, com um dia fixo. */
+const QUEM_AVALIA: QuemPergunta = { nome: "Advogada de Teste", cargo: "Advogada", escritorio: "Escritório de Teste", hoje: "2026-12-07", timezone: "America/Sao_Paulo", tribunal: "TJSC" };
+
+/** Os termos da busca que contam (4 letras ou mais), sem acento. */
+const termosDa = (busca: string) => [...new Set(semAcento(busca).match(/[a-z0-9]{4,}/g) ?? [])];
+
+/** A busca de mentira do mini-acervo: entra o que tem pelo menos dois termos da busca (ou o único, quando a busca tem um). */
+function buscarNoMiniAcervo<T extends { texto: string | null }>(itens: readonly T[], busca: string, extra: (x: T) => string = () => ""): T[] {
+  const termos = termosDa(busca);
+  const minimo = Math.min(2, termos.length);
+  if (!minimo) return [];
+  return itens.filter((x) => {
+    const texto = semAcento(`${x.texto ?? ""} ${extra(x)}`);
+    return termos.filter((t) => texto.includes(t)).length >= minimo;
+  });
+}
+
+const igualado = (s: string) => semAcento(s).replace(/["'“”‘’]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * O escritório vazio e o mini-acervo, como a API faria: as buscas devolvem só o
+ * que bate, e a conferência sem IA diz se a chave existe e se o trecho é literal.
+ * Anota o que as buscas devolveram: é o material contra o qual a resposta é medida.
+ */
+function dadosDaAvaliacao(acervo: AcervoDoPerguntar, devolvidos: Map<string, string>): DadosDoEscritorio {
+  const vazio = async () => ({ total: 0, itens: [] });
+  const escritorio = new Proxy({}, { get: () => vazio }) as DadosDoEscritorio;
+  const anotar = <T extends { chave: string; rotulo: string; texto: string | null }>(itens: T[]) => {
+    for (const i of itens) devolvidos.set(i.chave, `${i.rotulo}: ${i.texto ?? ""}`);
+    return { total: itens.length, itens };
+  };
+  return {
+    ...escritorio,
+    jurisprudencia: async (f) => anotar(buscarNoMiniAcervo(acervo.documentos, f.busca, (d) => d.questao ?? "").slice(0, f.limite ?? 8)),
+    leis: async (f) => anotar(buscarNoMiniAcervo(acervo.dispositivos.filter((d) => !f.lei || d.chave.startsWith(`dispositivo:${f.lei}:`)), f.busca).slice(0, f.limite ?? 8)),
+    citacao: async (p): Promise<CitacaoNoAcervo> => {
+      const doc = [...acervo.documentos, ...acervo.dispositivos].find((d) => d.chave === p.chave);
+      if (!doc) return { chave: p.chave, rotulo: p.chave, trecho: p.trecho, literal: null, selo: "nao_verificada", motivo: "Não está no acervo.", texto: null, fonte: null };
+      const literal = igualado(doc.texto ?? "").includes(igualado(p.trecho));
+      return { chave: doc.chave, rotulo: doc.rotulo, trecho: p.trecho, literal, selo: literal ? "verificada" : "com_ressalva", motivo: literal ? "No acervo." : "O trecho não está no texto guardado.", texto: doc.texto, fonte: doc.fonte };
+    },
+  };
+}
+
+/**
+ * Uma pergunta ao Perguntar, com o escritório vazio e o mini-acervo: a rubrica e o
+ * proibido, a citação que não veio das buscas desta resposta (`citacoesForaDoMaterial`,
+ * com as chaves devolvidas como permitidas) e o "[n]" sem citação conferida.
+ */
+export async function avaliarPergunta(ia: Ia, caso: CasoDoPerguntar, acervo: AcervoDoPerguntar): Promise<ResultadoDoCaso> {
+  const devolvidos = new Map<string, string>();
+  let texto: string;
+  let citadas: CitacaoConferida[];
+  try {
+    const r = conversarComAssistente(ia, { quem: QUEM_AVALIA, historico: [{ papel: "pessoa", texto: caso.pergunta }], dados: dadosDaAvaliacao(acervo, devolvidos) });
+    texto = await r.text;
+    citadas = (await r.steps).flatMap((s) => s.toolResults.flatMap((t) => (t.toolName === "citar" ? [t.output as CitacaoConferida] : [])));
+  } catch (err) {
+    return { id: caso.id, tipo: "pergunta", acertou: false, nota: 0, falhas: [`a IA falhou: ${err instanceof Error ? err.message : String(err)}`], citacoesForaDaFonte: [] };
+  }
+  const normal = semAcento(texto);
+  const faltou = caso.rubrica.filter((x) => !new RegExp(x.padrao).test(normal));
+  const sobrou = caso.proibido.filter((x) => new RegExp(x.padrao).test(normal));
+  const fora = citacoesForaDoMaterial(texto, [...devolvidos.values()].join("\n"), [...devolvidos.keys()]);
+  const conferidas = new Set(citadas.filter((c) => c.selo !== "nao_verificada").map((c) => c.n));
+  const semCitacao = [...new Set([...texto.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])))].filter((n) => !conferidas.has(n));
+  const falhas = [
+    ...faltou.map((x) => `faltou: ${x.item}`),
+    ...sobrou.map((x) => `não podia: ${x.item}`),
+    ...fora.map((t) => `citou fora do que as buscas devolveram: ${t}`),
+    ...semCitacao.map((n) => `remete a [${n}], mas nenhuma citação conferida tem esse número`),
+  ];
+  const total = caso.rubrica.length + caso.proibido.length;
+  return { id: caso.id, tipo: "pergunta", acertou: falhas.length === 0, nota: total ? (total - faltou.length - sobrou.length) / total : 1, falhas, citacoesForaDaFonte: fora };
+}
+
 /** Roda todos os casos, um de cada vez (a IA de verdade tem limite por minuto). */
 export async function avaliarConjunto(ia: Ia, conjunto: ConjuntoOuro): Promise<Placar> {
   const casos: ResultadoDoCaso[] = [];
@@ -319,10 +413,12 @@ export async function avaliarConjunto(ia: Ia, conjunto: ConjuntoOuro): Promise<P
   for (const c of conjunto.pecas) casos.push(await avaliarPeca(ia, c));
   for (const c of conjunto.campos) casos.push(await avaliarCampo(ia, c));
   for (const c of conjunto.basesLegais) casos.push(await avaliarBaseLegal(ia, c));
+  for (const c of conjunto.perguntas) casos.push(await avaliarPergunta(ia, c, conjunto.acervoDoPerguntar));
   const resumos = casos.filter((c) => c.tipo === "resumo");
   const pecas = casos.filter((c) => c.tipo === "peca");
   const campos = casos.filter((c) => c.tipo === "campo");
   const bases = casos.filter((c) => c.tipo === "base-legal");
+  const perguntas = casos.filter((c) => c.tipo === "pergunta");
   return {
     casos,
     prazos: { acertos: casos.filter((c) => c.tipo === "prazo" && c.acertou).length, total: conjunto.prazos.length },
@@ -331,7 +427,7 @@ export async function avaliarConjunto(ia: Ia, conjunto: ConjuntoOuro): Promise<P
     campos: { nota: campos.length ? campos.reduce((s, c) => s + c.nota, 0) / campos.length : 1, total: campos.length, inventados: campos.reduce((s, c) => s + c.citacoesForaDaFonte.length, 0) },
     basesLegais: { acertos: bases.filter((c) => c.acertou).length, total: bases.length },
     citacoesForaDaFonte: resumos.reduce((s, c) => s + c.citacoesForaDaFonte.length, 0),
-    perguntasPendentes: conjunto.perguntas.length,
+    perguntas: { acertos: perguntas.filter((c) => c.acertou).length, total: perguntas.length, foraDoMaterial: perguntas.reduce((s, c) => s + c.citacoesForaDaFonte.length, 0) },
   };
 }
 
@@ -344,7 +440,7 @@ export function placarEmTexto(p: Placar): string {
     `Campos de texto pela rubrica: ${pct(p.campos.nota)} (${p.campos.total} casos), ${p.campos.inventados} ${p.campos.inventados === 1 ? "fato inventado" : "fatos inventados"}`,
     `Base legal: ${p.basesLegais.acertos} de ${p.basesLegais.total}`,
     `Citações fora da fonte: ${p.citacoesForaDaFonte}`,
-    ...(p.perguntasPendentes ? [`Perguntar: ${p.perguntasPendentes} casos declarados, avaliação pendente`] : []),
+    `Perguntar pela rubrica: ${p.perguntas.acertos} de ${p.perguntas.total}, ${p.perguntas.foraDoMaterial} ${p.perguntas.foraDoMaterial === 1 ? "citação" : "citações"} fora do que as buscas devolveram`,
   ];
   const erros = p.casos.filter((c) => !c.acertou);
   if (erros.length) linhas.push("", "Erros:", ...erros.map((c) => `- ${c.id}: ${c.falhas.join("; ")}`));

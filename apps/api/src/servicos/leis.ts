@@ -63,6 +63,12 @@ export async function buscarNasLeis(db: Database, filtro: { termos: string; sigl
   return linhas.map(dispositivoDaLei);
 }
 
+/** A busca do Perguntar (`buscarLei`): os dispositivos em vigor, com a chave que a IA usa para citar. */
+export async function buscarLeisNaIa(db: Database, f: { busca: string; lei?: string; limite?: number }): Promise<{ total: number; itens: DispositivoDaLei[] }> {
+  const itens = await buscarNasLeis(db, { termos: f.busca, sigla: f.lei, limite: f.limite });
+  return { total: itens.length, itens };
+}
+
 /** Onde a base legal de cada rito procura, nesta ordem: o CPC vale de forma supletiva no trabalho e no juizado. */
 const LEIS_DO_RITO: Record<Rito, readonly string[]> = { cpc: ["CPC"], clt: ["CLT", "CPC"], jec: ["LEI-9099-1995", "CPC"] };
 /** Quantos dispositivos de cada lei do rito vão à IA da base legal. */

@@ -6,9 +6,10 @@
  */
 import { extrairCitacoes } from "@decreta/core";
 import { acervoDocumentos, type Database } from "@decreta/db";
-import type { CitacaoNoAcervo, DocumentoDoAcervoNaIa, FiltroDeJurisprudencia, Lista } from "@decreta/ia";
+import { ehChaveDeDispositivo, type CitacaoNoAcervo, type DocumentoDoAcervoNaIa, type FiltroDeJurisprudencia, type Lista } from "@decreta/ia";
 import { and, asc, desc, eq, like, sql } from "drizzle-orm";
 import { fonteDo, seloDoDocumento, verificarCitacoes, type CitacaoVerificada, type DepsDoAcervo } from "./acervo.ts";
+import { dispositivoPelaChave, rotuloDoDispositivo } from "./leis.ts";
 import { consultaDeTexto } from "./modelos.ts";
 import { rotuloDoPrecedente } from "./radar.ts";
 
@@ -60,6 +61,7 @@ export function ehLiteral(texto: string, trecho: string): boolean {
  * sustenta a afirmação, quem confere é o segundo passo de IA, depois desta.
  */
 export async function conferirCitacaoNoAcervo(db: Database, p: { chave: string; trecho: string }): Promise<CitacaoNoAcervo> {
+  if (ehChaveDeDispositivo(p.chave)) return conferirDispositivoNoAcervo(db, p);
   const rotulo = rotuloDoPrecedente(p.chave);
   const [d] = await db.select().from(acervoDocumentos).where(eq(acervoDocumentos.chave, p.chave));
   if (!d) return { chave: p.chave, rotulo, trecho: p.trecho, literal: null, selo: "nao_verificada", motivo: FORA_DO_ACERVO, texto: null, fonte: null };
@@ -75,6 +77,33 @@ export async function conferirCitacaoNoAcervo(db: Database, p: { chave: string; 
     motivo: [base.motivo, ...ressalvas].join(" "),
     texto: d.texto,
     fonte: fonteDo(d),
+  };
+}
+
+/**
+ * A citação de lei: o rótulo e a redação vêm do dispositivo guardado, e o selo é
+ * o da verificação de sempre (revogado, redação recente, só a redação atual). Para
+ * isso, o rótulo montado pelo servidor passa pelo mesmo extrator das citações
+ * escritas no texto; se não voltar à mesma chave, a citação sai sem conferência,
+ * nunca com o selo de outro dispositivo.
+ */
+async function conferirDispositivoNoAcervo(db: Database, p: { chave: string; trecho: string }): Promise<CitacaoNoAcervo> {
+  const rotulo = rotuloDoDispositivo(p.chave);
+  const d = await dispositivoPelaChave(db, p.chave);
+  if (!d) return { chave: p.chave, rotulo, trecho: p.trecho, literal: null, selo: "nao_verificada", motivo: FORA_DO_ACERVO, texto: null, fonte: null };
+  const fonte = { nome: d.fonte.nome, url: d.fonte.url, capturadoEm: d.fonte.capturadoEm };
+  const v = (await verificarCitacoes({ db }, "", rotulo, { soAcervo: true })).find((c) => c.chave === p.chave);
+  if (!v) return { chave: p.chave, rotulo, trecho: p.trecho, literal: null, selo: "nao_verificada", motivo: SEM_CONFERENCIA_DO_DISPOSITIVO, texto: d.texto, fonte };
+  const literal = ehLiteral(d.texto, p.trecho);
+  return {
+    chave: p.chave,
+    rotulo,
+    trecho: p.trecho,
+    literal,
+    selo: v.selo === "verificada" && !literal ? "com_ressalva" : v.selo,
+    motivo: [v.motivo, ...(literal ? [] : [NAO_LITERAL_NA_LEI])].join(" "),
+    texto: d.texto,
+    fonte: v.fonte ?? fonte,
   };
 }
 
@@ -96,6 +125,8 @@ export async function citacoesDoTexto(deps: DepsDoAcervo, organizationId: string
 
 const FORA_DO_ACERVO = "Não está no acervo do Decreta. Confira na fonte antes de usar.";
 const NAO_LITERAL = "O trecho citado não está no texto guardado: compare com a tese ao lado.";
+const NAO_LITERAL_NA_LEI = "O trecho citado não está no texto guardado: compare com a redação ao lado.";
+const SEM_CONFERENCIA_DO_DISPOSITIVO = "Este dispositivo está no acervo, mas não deu para conferir a vigência dele agora. Confira na fonte antes de usar.";
 
 function documentoNaIa(d: typeof acervoDocumentos.$inferSelect): DocumentoDoAcervoNaIa {
   return { chave: d.chave, rotulo: rotuloDoPrecedente(d.chave), situacao: d.situacao, cancelado: d.cancelado, texto: d.texto, questao: d.questao, fonte: fonteDo(d) };

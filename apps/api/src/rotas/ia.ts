@@ -9,6 +9,7 @@ import {
   ehTetoDoGateway,
   FalhaNaConsulta,
   FALHOU,
+  FERRAMENTAS_DO_ACERVO,
   itemDoChecklist,
   lerPecaContraria,
   NaoAchou,
@@ -658,8 +659,8 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
           partes.push({ tipo: "texto", texto: aviso });
           enviar({ t: "texto", v: `\n\n${aviso}` });
         }
-        // A resposta que foi ao acervo é pesquisa de jurisprudência: o "[n]" do texto remete a uma citação.
-        const foiAoAcervo = caminho === "jurisprudencia" || partes.some((x) => x.tipo === "ferramenta" && (x.nome === "buscarJurisprudencia" || x.nome === "citar"));
+        // A resposta que foi ao acervo (jurisprudência ou lei) é pesquisa jurídica: o "[n]" do texto remete a uma citação.
+        const foiAoAcervo = caminho === "jurisprudencia" || partes.some((x) => x.tipo === "ferramenta" && FERRAMENTAS_DO_ACERVO.includes(x.nome));
         // Nenhuma citação sem selo: as que passaram por citar já têm; as escritas direto no texto são conferidas aqui.
         if (escrito.trim()) {
           const conferidas = partes.flatMap((x) => (x.tipo === "ferramenta" && x.nome === "citar" && x.saida && typeof x.saida === "object" ? [x.saida as { chave?: unknown; n?: unknown }] : []));

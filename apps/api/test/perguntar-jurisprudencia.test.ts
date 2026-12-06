@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { acervoDocumentos } from "@decreta/db";
+import { acervoDispositivos, acervoDocumentos } from "@decreta/db";
 import { createTestDatabase, hasTestDatabase, type TestDatabase } from "@decreta/db/testing";
 import { armazenamentoEmMemoria } from "@decreta/documentos";
 import { createApp } from "../src/app.ts";
@@ -21,6 +21,12 @@ type Evento = { t: string; [k: string]: any };
 
 const CAPTURA = new Date("2026-10-20T06:00:00Z");
 const BNP_302 = "https://pangeabnp.pdpj.jus.br/precedentes?id=stj-sum-302";
+const URN_CPC = "urn:lex:br:federal:lei:2015-03-16;13105";
+const URL_CPC = `https://normas.leg.br/?urn=${URN_CPC}`;
+const ART_1003_PAR5 = "Excetuados os embargos de declaração, o prazo para interpor os recursos e para responder-lhes é de 15 (quinze) dias.";
+const ART_219 = "Na contagem de prazo em dias, estabelecido por lei ou pelo juiz, computar-se-ão somente os dias úteis.";
+const ART_1003_PAR6 =
+  "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso, e, se não o fizer, o tribunal determinará a correção do vício formal, ou poderá desconsiderá-lo caso a informação já conste do processo eletrônico.";
 
 describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação com fonte e selo", () => {
   let t: TestDatabase;
@@ -63,6 +69,14 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
         capturadoEm: CAPTURA,
       },
     ]);
+    // Dois artigos do CPC, com o texto do normas.leg.br: o § 6º do art. 1.003 tem duas redações (a Lei 14.939/2024 mudou).
+    const cpc = { sigla: "CPC", urn: URN_CPC, url: URL_CPC, hash: "h", capturadoEm: CAPTURA };
+    await t.db.insert(acervoDispositivos).values([
+      { ...cpc, chave: "dispositivo:CPC:art1003_par5", dispositivo: "art1003_par5", texto: ART_1003_PAR5, vigenteDesde: "2016-03-18" },
+      { ...cpc, chave: "dispositivo:CPC:art219", dispositivo: "art219", texto: ART_219, vigenteDesde: "2016-03-18" },
+      { ...cpc, chave: "dispositivo:CPC:art1003_par6", dispositivo: "art1003_par6", texto: "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso.", vigenteDesde: "2016-03-18", vigenteAte: "2024-07-29" },
+      { ...cpc, chave: "dispositivo:CPC:art1003_par6", dispositivo: "art1003_par6", texto: ART_1003_PAR6, vigenteDesde: "2024-07-30" },
+    ]);
     const rotas = createRotas({ db: t.db, auth, ia, arquivos, mailer: createLogMailer(() => {}), telas: "https://decreta.local", captura: { db: t.db, datajudKey: "" }, maxArquivoBytes: 5e6, enfileirar: async () => {}, log: () => {} });
     app = createApp({ db: t.db, env, auth, rotas, log: () => {} });
     const r = await app.request("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json", origin: env.WEB_ORIGIN }, body: JSON.stringify({ email: "teste@decreta.site", password: "demonstracao-123" }) });
@@ -103,7 +117,8 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
     expect(resultados.map((e) => e.nome)).toEqual(["buscarJurisprudencia", "citar", "citar"]);
     expect(resultados[0]!.saida.itens.map((d: { chave: string }) => d.chave)).toEqual(["sumula:STJ:302", "tema:STJ:952"]);
 
-    const [primeira, segunda] = resultados.slice(1).map((e) => e.saida);
+    // As duas citações são conferidas ao mesmo tempo e terminam em qualquer ordem: a ordem é a do número.
+    const [primeira, segunda] = resultados.slice(1).map((e) => e.saida).sort((a, b) => a.n - b.n);
     expect(primeira).toEqual({
       n: 1,
       chave: "sumula:STJ:302",
@@ -192,6 +207,70 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
     const conversa = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
     const parte = conversa.mensagens[1].partes.find((p: { tipo: string }) => p.tipo === "citacoes");
     expect(parte.itens.map((c: { selo: string }) => c.selo)).toEqual(["verificada", "nao_verificada"]);
+  });
+
+  test("lei pela chave: buscarLei e citar; o rótulo, a redação e o selo vêm do acervo, e o artigo digitado fora de citar também ganha selo", async () => {
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
+      { ferramentas: [{ nome: "buscarLei", entrada: { busca: "prazo interpor recursos", lei: "CPC" } }] },
+      {
+        ferramentas: [
+          { nome: "citar", entrada: { chave: "dispositivo:CPC:art1003_par5", trecho: "o prazo para interpor os recursos e para responder-lhes é de 15 (quinze) dias", afirmacao: "O prazo para apelar é de 15 dias." } },
+          { nome: "citar", entrada: { chave: "dispositivo:CPC:art1003_par5", trecho: "o prazo para apelar é sempre de trinta dias corridos", afirmacao: "O prazo é de 30 dias corridos." } },
+        ],
+      },
+      "O prazo para apelar é de 15 dias [1], contados em dias úteis (art. 219 do CPC).",
+    ];
+    ia.respostas["conferir-citacao"] = { veredito: "sim", justificativa: "Diz isso." };
+
+    const eventos = await perguntar("Qual é o prazo para apelar?");
+    const resultados = eventos.filter((e) => e.t === "resultado");
+    expect(resultados.map((e) => e.nome)).toEqual(["buscarLei", "citar", "citar"]);
+    expect(resultados[0]!.saida.itens.map((d: { chave: string; rotulo: string }) => [d.chave, d.rotulo])).toContainEqual(["dispositivo:CPC:art1003_par5", "art. 1.003, § 5º, do CPC"]);
+
+    const [certa, errada] = resultados.slice(1).map((e) => e.saida).sort((a, b) => a.n - b.n);
+    expect(certa).toMatchObject({
+      n: 1,
+      chave: "dispositivo:CPC:art1003_par5",
+      rotulo: "art. 1.003, § 5º, do CPC",
+      literal: true,
+      sustenta: "sim",
+      selo: "verificada",
+      texto: ART_1003_PAR5,
+      fonte: { url: URL_CPC, capturadoEm: CAPTURA.toISOString() },
+    });
+    // O trecho que não está na lei não chega ao segundo passo: ressalva, com a redação guardada ao lado.
+    expect(errada).toMatchObject({ n: 2, literal: false, sustenta: null, selo: "com_ressalva", texto: ART_1003_PAR5 });
+    expect(errada.motivo).toContain("O trecho citado não está no texto guardado");
+
+    const itens = eventos.find((e) => e.t === "citacoes")!.itens as { chave: string; selo: string }[];
+    expect(itens.map((c) => [c.chave, c.selo])).toEqual([["dispositivo:CPC:art219", "verificada"]]);
+    // A conversa vira de jurisprudência (pesquisa jurídica) quando a resposta vai ao acervo de leis.
+    const k = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
+    expect(k.conversa.modo).toBe("jurisprudencia");
+  });
+
+  test("o selo da lei citada segue a verificação de sempre: a redação que mudou aparece no motivo", async () => {
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
+      { ferramentas: [{ nome: "buscarLei", entrada: { busca: "feriado local recurso" } }] },
+      { ferramentas: [{ nome: "citar", entrada: { chave: "dispositivo:CPC:art1003_par6", trecho: "O recorrente comprovará a ocorrência de feriado local no ato de interposição do recurso", afirmacao: "O feriado local se comprova no recurso." } }] },
+      "O feriado local se comprova ao recorrer [1].",
+    ];
+    ia.respostas["conferir-citacao"] = { veredito: "sim", justificativa: "Diz isso." };
+    const eventos = await perguntar("Como comprovar feriado local no recurso?");
+    const citar = eventos.find((e) => e.t === "resultado" && e.nome === "citar")!.saida;
+    expect(citar).toMatchObject({ rotulo: "art. 1.003, § 6º, do CPC", texto: ART_1003_PAR6, literal: true });
+    expect(citar.motivo).toContain("A redação atual vale desde 30/07/2024; a anterior valeu de 18/03/2016 a 29/07/2024.");
+  });
+
+  test("chave de lei que não veio de buscarLei não vira citação", async () => {
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
+      { ferramentas: [{ nome: "citar", entrada: { chave: "dispositivo:CPC:art1003_par5", trecho: "o prazo para interpor os recursos e para responder-lhes é de 15 (quinze) dias", afirmacao: "O prazo para apelar é de 15 dias." } }] },
+      "O prazo é de 15 dias [1].",
+    ];
+    const eventos = await perguntar("E sem buscar a lei?");
+    const citar = eventos.find((e) => e.t === "resultado" && e.nome === "citar")!;
+    expect(citar.saida).toBeUndefined();
+    expect(String(citar.erro)).toContain("não veio de buscarLei nesta resposta");
   });
 
   test("chave que não veio da busca não vira citação, e o [n] que ficou no texto sai como não verificada", async () => {

@@ -61,6 +61,7 @@ import { semAcentoNoBanco } from "../rotas/base.ts";
 import { calendarioDoEscritorio, tribunalPadrao } from "./calendario.ts";
 import { carregarContexto, semIa } from "./contexto.ts";
 import { buscarNoAcervo, conferirCitacaoNoAcervo } from "./jurisprudencia.ts";
+import { buscarLeisNaIa } from "./leis.ts";
 import { quandoDoPrazo } from "./hoje.ts";
 import { parcelasNaTela } from "./honorarios.ts";
 import { pessoasDoEscritorio, type Pessoa } from "./pessoas.ts";
@@ -974,6 +975,7 @@ export function dadosDoEscritorio(e: Escopo): DadosDoEscritorio {
 
     // O acervo é público e igual para todos: fora do RLS do escritório, e só no banco (nada de fonte externa).
     jurisprudencia: (f) => buscarNoAcervo(e.db, f),
+    leis: (f) => buscarLeisNaIa(e.db, f),
     citacao: (p) => conferirCitacaoNoAcervo(e.db, p),
   };
 }
