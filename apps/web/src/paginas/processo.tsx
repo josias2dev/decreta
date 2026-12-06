@@ -11,6 +11,7 @@ import { Conversa } from "@/componentes/conversa";
 import { DataViva } from "@/componentes/data-viva";
 import { Dialogo } from "@/componentes/dialogo";
 import { FontesDoProcesso, TextoComFontes } from "@/componentes/fontes";
+import { LinkDoDocumento } from "@/componentes/folha-do-documento";
 import { AvisoSemHonorario, FinanceiroDoCasoPainel, useFinanceiroLiberado } from "@/componentes/honorarios";
 import { IaNoCampo } from "@/componentes/ia-no-campo";
 import { SeloDoAlerta } from "@/componentes/alerta-do-documento";
@@ -459,10 +460,10 @@ function ListaDeMovimentacoes({ itens, celular, filtro = "todas", aoLimpar }: { 
               </span>
               {m.descricao && <span className="dc-celula__2">{m.descricao}</span>}
               {m.documento && (
-                <a href={arquivo(m.documento.id)} className="dc-link mt-1 inline-flex items-center gap-1 dc-t-corpo">
+                <LinkDoDocumento id={m.documento.id} className="dc-link mt-1 inline-flex items-center gap-1 dc-t-corpo">
                   <IconeDoArquivo nome={m.documento.nome} pequeno /> {m.documento.nome}
                   {m.documento.paginas ? ` · ${m.documento.paginas} p.` : ""}
-                </a>
+                </LinkDoDocumento>
               )}
             </span>
           </div>
@@ -499,11 +500,12 @@ function ListaDeMovimentacoes({ itens, celular, filtro = "todas", aoLimpar }: { 
               </td>
               <td>
                 {m.documento ? (
-                  <a href={arquivo(m.documento.id)} className="inline-flex items-center gap-1.5 text-[var(--tinta)] no-underline hover:underline">
+                  // Abre o documento por cima das movimentações: fechar volta para a lista; baixar fica na folha.
+                  <LinkDoDocumento id={m.documento.id} className="inline-flex items-center gap-1.5 text-[var(--tinta)] no-underline hover:underline">
                     <IconeDoArquivo nome={m.documento.nome} pequeno />
                     <span className="truncate">{m.documento.nome}</span>
                     {m.documento.paginas ? <span className="flex-none text-[var(--tinta-2)]"> · {m.documento.paginas} p.</span> : null}
-                  </a>
+                  </LinkDoDocumento>
                 ) : (
                   <span className="text-[var(--tinta-3)]">—</span>
                 )}

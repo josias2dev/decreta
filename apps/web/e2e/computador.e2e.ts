@@ -325,6 +325,21 @@ test("processo: resumo avisa a novidade e as abas trocam pelo endereço", async 
   await expect(page.getByText("A IA ainda não está ligada")).toBeVisible();
 });
 
+for (const [onde, tela] of [["no computador", { width: 1440, height: 900 }], ["no celular", { width: 390, height: 844 }]] as const) {
+  test(`processo, ${onde}: o documento da movimentação abre por cima, e fechar volta às movimentações`, async ({ page }) => {
+    await page.setViewportSize(tela);
+    await abrir(page, `/processos/${ids.processo}?aba=movimentacoes`);
+    await page.getByRole("link", { name: /Laudo pericial\.docx/ }).first().click();
+    const folha = page.getByRole("dialog", { name: "Laudo pericial.docx" });
+    await expect(folha).toBeVisible();
+    await expect(folha.getByRole("link", { name: "Abrir na tela de Documentos" })).toHaveAttribute("href", /\/documentos\?doc=38f17536-ce54-435b-80b4-4cddf0260003/);
+    await expect(page).toHaveURL(/aba=movimentacoes/);
+    await page.keyboard.press("Escape");
+    await expect(folha).toBeHidden();
+    await expect(page.getByRole("link", { name: /Laudo pericial\.docx/ }).first()).toBeVisible();
+  });
+}
+
 test("peça: folha no timbre, trechos a completar marcados e DOCX", async ({ page }) => {
   await abrir(page, `/pecas?id=${ids.peca}`);
   const folha = page.locator(".dc-folha").first();

@@ -350,7 +350,7 @@ export function AgendaPage() {
       {vista === "semana" && p && <SemanaDoCalendario semana={p.de} hoje={hoje} escolhido={dia} porDia={porDia} feriados={feriados} aoEscolher={escolher} aoMarcar={marcar} />}
       {vista === "mes" && p && (
         <div className="dc-agenda-mes">
-          <MesDoCalendario mes={p.de} hoje={hoje} escolhido={dia} porDia={porDia} feriados={feriados} aoEscolher={escolher} />
+          <MesDoCalendario mes={p.de} hoje={hoje} escolhido={dia} porDia={porDia} feriados={feriados} aoEscolher={escolher} aoMarcar={marcar} />
           <Painel
             className="dc-agenda-mes__dia"
             corpo={false}

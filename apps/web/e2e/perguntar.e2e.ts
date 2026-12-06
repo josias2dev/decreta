@@ -25,7 +25,7 @@ test.describe("no computador", () => {
     const api = await abrir(page, "/perguntar", comIa());
     await page.getByRole("textbox", { name: "Pergunta" }).fill("Como está o meu dia?");
     await page.keyboard.press("Enter");
-    await expect.poll(() => api.mudancas("/ia/perguntar")[0]?.corpo).toMatchObject({ texto: "Como está o meu dia?", modo: "pergunte" });
+    await expect.poll(() => api.mudancas("/ia/perguntar")[0]?.corpo).toEqual({ texto: "Como está o meu dia?", conversaId: null });
     await expect(page).toHaveURL(new RegExp(`/perguntar/${ids.conversaNova}$`));
     await expect(page.getByText("Dos seus 16 prazos abertos, nenhum está atrasado.")).toBeVisible();
     await expect(acessoAoCartao(page, "O escritório agora")).toBeVisible();
@@ -111,6 +111,31 @@ test.describe("no computador", () => {
     await cartao.getByRole("button", { name: "Criar tarefa" }).click();
     await expect.poll(() => api.mudancas(`/ia/conversas/${ids.conversaProcesso}/tarefa`)[0]?.corpo).toMatchObject({ ferramentaId: expect.any(String), mensagemId: expect.any(String) });
     await expect(cartao.getByRole("link", { name: "Ver na agenda" })).toBeVisible();
+  });
+
+  test("tarefa criada: quem sai antes de o servidor responder e volta encontra o cartão como criado, sem 'Criar tarefa'", async ({ page }) => {
+    const caminho = `/ia/conversas/${ids.conversaProcesso}`;
+    const api = await abrir(page, `/perguntar/${ids.conversaProcesso}`, comIa());
+    const cartao = page.locator(".dc-cartao-ia--tarefa");
+    await expect(cartao.getByRole("button", { name: "Criar tarefa" })).toBeVisible();
+    // O servidor demora a responder; quando responde, a conversa gravada já tem a tarefa criada (como o servidor de verdade anota).
+    const gravada = structuredClone(amostras.conversaProcesso!.corpo);
+    for (const m of gravada.mensagens) for (const p of m.partes ?? []) if (p.nome === "proporTarefa") p.saida.criada = { id: "9f1c2a4e-0000-4000-8000-000000000001" };
+    let responder!: () => void;
+    const respondeu = new Promise<void>((ok) => (responder = ok));
+    await page.route(`**/api${caminho}/tarefa`, async (route) => {
+      await respondeu;
+      api.responder(caminho, gravada);
+      await route.fulfill({ status: 201, json: { id: "9f1c2a4e-0000-4000-8000-000000000001" } });
+    });
+    await cartao.getByRole("button", { name: "Criar tarefa" }).click();
+    await page.getByRole("link", { name: "Agenda" }).first().click();
+    await expect(page).toHaveURL(/\/agenda/);
+    responder();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/perguntar/${ids.conversaProcesso}$`));
+    await expect(cartao.getByRole("link", { name: "Ver na agenda" })).toBeVisible();
+    await expect(cartao.getByRole("button", { name: "Criar tarefa" })).toHaveCount(0);
   });
 
   test("tarefa proposta: o 'Agora não' fica anotado, e a conversa aberta de novo não traz a tarefa", async ({ page }) => {

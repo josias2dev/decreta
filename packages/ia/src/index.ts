@@ -9,4 +9,5 @@ export { ajustarPeca, ligarFatosDaPeca, listarFundamentosDaPeca, materialDasFont
 export * from "./procedencia.ts";
 export * from "./uso.ts";
 export * from "./jurisprudencia.ts";
+export * from "./triagem.ts";
 export * from "./whatsapp.ts";

@@ -27,6 +27,8 @@ const schema = z.object({
   MODELO_PDF: z.string().default("pdf"),
   MODELO_VISION: z.string().default("vision"),
   MODELO_TRANSCRICAO: z.string().default("openai/whisper-1"),
+  /** Modelo de decisão (id do OpenRouter) da triagem do Perguntar, pela Decisions API do gateway, sempre com retenção zero. */
+  MODELO_DECISAO: z.string().default("liquid/d1.3-ultra"),
   /** Alias do gateway que o modo observar testa na sugestão de prazo. Vazio: ninguém observa, nada a mais é gasto. */
   MODELO_OBSERVAR: z.string().default(""),
   /**

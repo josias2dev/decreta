@@ -104,6 +104,7 @@ export function MesDoCalendario({
   porDia,
   feriados,
   aoEscolher,
+  aoMarcar,
 }: {
   mes: string;
   hoje: string;
@@ -111,6 +112,7 @@ export function MesDoCalendario({
   porDia: PorDia;
   feriados: FeriadosDoPeriodo;
   aoEscolher: (dia: string) => void;
+  aoMarcar: (i: ItemDaAgenda, feita: boolean) => void;
 }) {
   const { de, ate } = gradeDoMes(noMes);
   const dias = diasEntre(de, ate);
@@ -167,7 +169,7 @@ export function MesDoCalendario({
               </div>
               <div className="dc-mes__itens">
                 {mostrar.map((i) => (
-                  <ItemDoMes key={`${i.tipo}-${i.id}`} item={i} />
+                  <ItemDoMes key={`${i.tipo}-${i.id}`} item={i} aoMarcar={(feita) => aoMarcar(i, feita)} />
                 ))}
                 {resto > 0 && (
                   <button
@@ -190,7 +192,7 @@ export function MesDoCalendario({
   );
 }
 
-function ItemDoMes({ item: i }: { item: ItemDaAgenda }) {
+function ItemDoMes({ item: i, aoMarcar }: { item: ItemDaAgenda; aoMarcar: (feita: boolean) => void }) {
   const classe = cn("dc-marca", `dc-marca--${corDoItem(i)}`);
   const conteudo = (
     <>
@@ -198,6 +200,24 @@ function ItemDoMes({ item: i }: { item: ItemDaAgenda }) {
       <span className="dc-marca__texto">{tituloCurto(i)}</span>
     </>
   );
+  // A tarefa tem o quadradinho de marcar: o clique marca como feita (ou reabre), sem escolher o dia por baixo.
+  if (i.tipo === "tarefa")
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={!!i.concluida}
+        aria-label={`Feita: ${i.titulo}`}
+        className={cn(classe, "dc-marca--marcavel")}
+        title={dica(i)}
+        onClick={(e) => {
+          e.stopPropagation();
+          aoMarcar(!i.concluida);
+        }}
+      >
+        {conteudo}
+      </button>
+    );
   const destino = destinoDoItem(i);
   if (!destino)
     return (

@@ -5,8 +5,8 @@
  */
 import { documentoDaFonte, extrairFontes } from "@decreta/core";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { createContext, useContext, type ReactNode } from "react";
+import { LinkDoDocumento } from "@/componentes/folha-do-documento";
 import { api } from "@/lib/api";
 import type { Documento } from "@/lib/tipos";
 
@@ -30,10 +30,11 @@ export function TextoComFontes({ texto }: { texto: string }) {
     if (!alvo) continue;
     partes.push(texto.slice(desde, f.inicio));
     const rotulo = alvo.pagina ? `Abrir o documento na folha ${alvo.pagina}` : "Abrir o documento";
+    // Abre por cima da tela (o briefing, a análise): fechar volta para onde a pessoa estava.
     partes.push(
-      <Link key={f.inicio} to="/documentos" search={{ doc: alvo.id, ...(alvo.pagina ? { pagina: alvo.pagina } : {}) }} className="dc-fonte" title={rotulo} aria-label={`${f.trecho}: ${rotulo.toLowerCase()}`}>
+      <LinkDoDocumento key={f.inicio} id={alvo.id} pagina={alvo.pagina ?? undefined} className="dc-fonte" title={rotulo} rotulo={`${f.trecho}: ${rotulo.toLowerCase()}`}>
         {f.trecho}
-      </Link>,
+      </LinkDoDocumento>,
     );
     desde = f.inicio + f.trecho.length;
   }

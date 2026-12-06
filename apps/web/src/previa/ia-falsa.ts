@@ -136,9 +136,12 @@ function alvaras(): Roteiro {
   };
 }
 
-function escolher(texto: string, modo: string): Roteiro {
+/** A pergunta pede jurisprudência? Como a IA de verdade decide sozinha, a de mentira olha as palavras. */
+const pedeJurisprudencia = (t: string) => /jurisprud|sumula|tese|precedente|tribunais dizem|stj|stf|tema repetitivo|dano moral/.test(t);
+
+function escolher(texto: string): Roteiro {
   const t = texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (modo === "jurisprudencia") return daConversa("Pesquisa de jurisprudência", "conversaJurisprudencia");
+  if (pedeJurisprudencia(t)) return daConversa("Pesquisa de jurisprudência", "conversaJurisprudencia");
   if (/contar|uteis|corridos|vence quando/.test(t)) return daConversa("Contagem de prazo", "conversaContagem");
   if (/agenda|o que tenho|minha semana/.test(t)) return agenda();
   if (/lembr|tarefa|ligar/.test(t)) return daConversa("Tarefa para amanhã", "conversaProcesso", 1);
@@ -163,14 +166,13 @@ function pedacos(texto: string): string[] {
 
 /* ---------- O POST /ia/perguntar ---------- */
 
-function responder(corpo: { texto?: string; modo?: string; conversaId?: string | null; refazer?: string }, signal: AbortSignal | null | undefined): Response {
-  const modo = corpo.modo === "jurisprudencia" ? "jurisprudencia" : "pergunte";
+function responder(corpo: { texto?: string; conversaId?: string | null; refazer?: string }, signal: AbortSignal | null | undefined): Response {
   let conversa = corpo.conversaId ? abrir(corpo.conversaId) : undefined;
   if (corpo.conversaId && !conversa) return json(404, { erro: "nao_encontrado", detalhe: "Conversa não encontrada." });
   const nova = !conversa;
   if (!conversa) {
     const titulo = (corpo.texto ?? "").replace(/[?.!]+$/, "").slice(0, 60) || "Conversa";
-    conversa = { rodape: RODAPE, conversa: { id: novoId(), titulo, modo, fixada: false, criadaEm: agora(), atualizadaEm: agora(), processo: null }, mensagens: [] };
+    conversa = { rodape: RODAPE, conversa: { id: novoId(), titulo, modo: "pergunte", fixada: false, criadaEm: agora(), atualizadaEm: agora(), processo: null }, mensagens: [] };
   }
   const c = conversa;
   guardadas.set(c.conversa.id, c);
@@ -187,7 +189,9 @@ function responder(corpo: { texto?: string; modo?: string; conversaId?: string |
     c.mensagens.push(pergunta);
   }
   const respostaId = novoId();
-  const roteiro = escolher(pergunta.texto, modo);
+  const roteiro = escolher(pergunta.texto);
+  // Como o servidor: a conversa vira de jurisprudência quando uma resposta vai ao acervo.
+  if (roteiro.ferramentas.some((f) => f.nome === "buscarJurisprudencia" || f.nome === "citar")) c.conversa.modo = "jurisprudencia";
   const partes: Parte[] = [];
   let gravada = false;
   const gravar = (parou: boolean) => {
@@ -265,6 +269,24 @@ function abrir(id: string): Conversa | undefined {
   return a && (structuredClone(a) as Conversa);
 }
 
+/** Como o servidor: a tarefa do cartão nasce uma vez só e fica anotada na resposta (o cartão volta como criada, ou não volta com o "Agora não"). */
+function anotarTarefa(conversaId: string, b: { mensagemId?: string; ferramentaId?: string; descartar?: boolean }): Response {
+  const c = abrir(conversaId);
+  const m = c?.mensagens.find((x) => x.id === b.mensagemId);
+  const parte = m?.partes?.find((p) => p.tipo === "ferramenta" && p.id === b.ferramentaId && p.nome === "proporTarefa");
+  if (!c || parte?.tipo !== "ferramenta" || !parte.saida) return json(404, { erro: "nao_encontrado", detalhe: "Não encontrei. Pode ter sido apagado." });
+  const proposta = parte.saida as { criada?: { id: string }; descartada?: boolean };
+  guardadas.set(conversaId, c);
+  if (proposta.criada) return json(200, proposta.criada);
+  if (b.descartar) {
+    parte.saida = { ...proposta, descartada: true };
+    return json(200, { ok: true });
+  }
+  const criada = { id: novoId() };
+  parte.saida = { ...proposta, criada };
+  return json(201, criada);
+}
+
 /** As rotas do Perguntar na prévia; o resto fica com a API de mentira de sempre. */
 export async function atenderPerguntar(metodo: string, caminho: string, busca: URLSearchParams, pedido: Request, signal?: AbortSignal | null): Promise<Response | undefined> {
   if (metodo === "POST" && caminho === "/ia/perguntar") return responder((await pedido.json().catch(() => ({}))) as Parameters<typeof responder>[0], signal ?? pedido.signal);
@@ -274,6 +296,8 @@ export async function atenderPerguntar(metodo: string, caminho: string, busca: U
     const todas = [...novas, ...conversasDaAmostra.filter((k) => !guardadas.has(k.id))].filter((k) => !apagadas.has(k.id) && (!termo || k.titulo.toLowerCase().includes(termo)));
     return json(200, { conversas: todas });
   }
+  const daTarefa = /^\/ia\/conversas\/([0-9a-f-]{36})\/tarefa$/.exec(caminho);
+  if (metodo === "POST" && daTarefa) return anotarTarefa(daTarefa[1]!, (await pedido.json().catch(() => ({}))) as { mensagemId?: string; ferramentaId?: string; descartar?: boolean });
   const uma = /^\/ia\/conversas\/([0-9a-f-]{36})$/.exec(caminho);
   if (!uma) return undefined;
   const id = uma[1]!;

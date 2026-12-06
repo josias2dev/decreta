@@ -4,7 +4,7 @@
  * WhatsApp. Cada ferramenta tem o seu cartão; as buscas que só serviram para
  * achar o que a IA abriu depois não aparecem.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Banknote,
@@ -1145,12 +1145,19 @@ function CartaoContagem({ c }: { c: ContagemNaIa }) {
 /** Tarefas que a pessoa deixou para depois ("Agora não") nesta visita, e as que já ficaram anotadas no servidor. */
 const descartadasAqui = new Set<string>();
 const anotadas = new Set<string>();
+/** Tarefas criadas nesta visita: quem sai e volta antes de a conversa gravada chegar de novo não vê "Criar tarefa" outra vez. */
+const criadasAqui = new Map<string, { id: string }>();
 
 function CartaoTarefa({ t, f, onde }: { t: TarefaProposta; f: Ferramenta; onde: OndeEsta }) {
   const qc = useQueryClient();
   const avisar = useAviso();
   const chave = `${onde.conversaId}:${f.id}`;
-  const [criada, setCriada] = useState<{ id: string } | null>(t.criada ?? null);
+  const [criadaAqui, setCriada] = useState<{ id: string } | null>(() => criadasAqui.get(chave) ?? null);
+  // A conversa gravada que chega depois (com a tarefa já anotada) também vale: o cartão não fica preso no que viu ao abrir.
+  const criada = criadaAqui ?? t.criada ?? null;
+  const mutationKey = ["tarefa-da-ia", chave];
+  // Quem sai e volta com o pedido ainda indo vê o botão ocupado, não um segundo "Criar tarefa".
+  const criando = useIsMutating({ mutationKey }) > 0;
   const [descartada, setDescartada] = useState(() => !!t.descartada || descartadasAqui.has(chave));
   // O "Agora não" fica anotado na resposta gravada (enquanto ela chega, espera o id dela): o cartão não volta ao abrir de novo.
   useEffect(() => {
@@ -1159,8 +1166,10 @@ function CartaoTarefa({ t, f, onde }: { t: TarefaProposta; f: Ferramenta; onde: 
     void api(`/ia/conversas/${onde.conversaId}/tarefa`, { json: { mensagemId: onde.mensagemId, ferramentaId: f.id, descartar: true } }).catch(() => anotadas.delete(chave));
   }, [descartada, t.descartada, onde.conversaId, onde.mensagemId, f.id, chave]);
   const criar = useMutation({
+    mutationKey,
     mutationFn: () => api<{ id: string }>(`/ia/conversas/${onde.conversaId}/tarefa`, { json: { mensagemId: onde.mensagemId, ferramentaId: f.id } }),
     onSuccess: (r) => {
+      criadasAqui.set(chave, r);
       setCriada(r);
       void qc.invalidateQueries({ queryKey: ["agenda"] });
       void qc.invalidateQueries({ queryKey: ["hoje"] });
@@ -1189,7 +1198,7 @@ function CartaoTarefa({ t, f, onde }: { t: TarefaProposta; f: Ferramenta; onde: 
           </Link>
         ) : (
           <>
-            <Botao variante="primaria" pequeno onClick={() => criar.mutate()} ocupado={criar.isPending} disabled={!onde.mensagemId}>
+            <Botao variante="primaria" pequeno onClick={() => criar.mutate()} ocupado={criar.isPending || criando} disabled={!onde.mensagemId || criando}>
               <CalendarPlus /> Criar tarefa
             </Botao>
             <Botao

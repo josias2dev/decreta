@@ -37,6 +37,7 @@ const gateway = {
   apiKey: env.LLM_API_KEY,
   modelos: { juridico: env.MODELO_JURIDICO, autos: env.MODELO_AUTOS, documentos: env.MODELO_DOCUMENTOS, pdf: env.MODELO_PDF, vision: env.MODELO_VISION },
   modeloTranscricao: env.MODELO_TRANSCRICAO,
+  modeloDeDecisao: env.MODELO_DECISAO,
   log,
 };
 const ia = env.LLM_API_KEY ? createGatewayIa(gateway) : null;

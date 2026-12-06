@@ -56,6 +56,7 @@ export const METODOS = [
   "campo-texto",
   "base-legal",
   "whatsapp",
+  "triagem-perguntar",
 ] as const;
 export type MetodoIa = (typeof METODOS)[number];
 
@@ -86,6 +87,8 @@ const ALIAS: Record<MetodoIa, keyof ModelosDoGateway> = {
   "campo-texto": "juridico",
   "base-legal": "juridico",
   whatsapp: "juridico",
+  // Não usa alias de texto: vai ao modelo de decisão (`decidir`). Fica aqui porque todo método tem um.
+  "triagem-perguntar": "juridico",
 };
 
 /**
@@ -131,12 +134,32 @@ export function ehTetoDoGateway(err: unknown): boolean {
   return false;
 }
 
+/** Uma pergunta de escolha para um modelo de decisão (a Decisions API do OpenRouter): ele devolve a escolha com a probabilidade, sem texto. */
+export interface PedidoDeDecisao {
+  /** O material que o modelo lê. */
+  estado: string;
+  /** O id da pergunta, a instrução e as opções (a chave é a opção; o valor diz o que ela quer dizer). */
+  pergunta: { id: string; instrucoes: string; opcoes: Record<string, string> };
+}
+
+export interface Decisao {
+  /** A opção escolhida; nula quando o modelo recusou ou não respondeu. */
+  escolha: string | null;
+  probabilidades: Record<string, number>;
+  confianca: number | null;
+}
+
 export interface Ia {
   /** O modelo da ação, já com o `X-Gateway-Method` certo. */
   modelo(metodo: MetodoIa): LanguageModel;
   /** Áudio → texto (atendimento gravado). Devolve vazio quando não há fala. `aoUsar` recebe o que a transcrição gastou. */
   transcrever(audio: Uint8Array, mime: string, aoUsar?: (uso: UsoDaTranscricao) => void | Promise<void>): Promise<string>;
+  /** Uma escolha pelo modelo de decisão, sempre com retenção zero. Sem este método (a IA de mentira), quem chama segue sem a decisão. */
+  decidir?(metodo: MetodoIa, pedido: PedidoDeDecisao, signal?: AbortSignal, aoUsar?: (uso: UsoDaTranscricao) => void | Promise<void>): Promise<Decisao>;
 }
+
+/** O modelo de decisão de hoje: o melhor do índice da Artificial Analysis que tem rota com retenção zero no OpenRouter (teste em português de 06/12/2026: 41 de 42, nenhum erro com confiança alta). */
+export const MODELO_DE_DECISAO = "liquid/d1.3-ultra";
 
 export interface ConfigDoGateway {
   /** Ex.: http://127.0.0.1:8799/v1 */
@@ -144,6 +167,8 @@ export interface ConfigDoGateway {
   apiKey: string;
   modelos: ModelosDoGateway;
   modeloTranscricao: string;
+  /** O modelo de decisão (id do OpenRouter). Padrão: MODELO_DE_DECISAO. */
+  modeloDeDecisao?: string;
   fetch?: typeof fetch;
   /** Para registrar quando o Claude falha e a chamada segue pelo OpenRouter. */
   log?: (msg: string, extra?: Record<string, unknown>) => void;
@@ -188,6 +213,7 @@ const ESFORCO: Record<MetodoIa, Esforco> = {
   "campo-texto": "medium",
   "base-legal": "medium",
   whatsapp: "medium",
+  "triagem-perguntar": "low",
 };
 
 /**
@@ -473,6 +499,31 @@ export function createGatewayIa(config: ConfigDoGateway): Ia {
       const json = (await res.json()) as { text?: string; usage?: { input_tokens?: number; output_tokens?: number; cost?: number } };
       await aoUsar?.({ entrada: json.usage?.input_tokens ?? 0, saida: json.usage?.output_tokens ?? 0, custoUsd: typeof json.usage?.cost === "number" ? json.usage.cost : null });
       return (json.text ?? "").trim();
+    },
+    async decidir(metodo, pedido, signal, aoUsar) {
+      // A Decisions API mora ao lado do /v1 (`/alpha/decisions`); o gateway repassa com a mesma chave.
+      const res = await fetchImpl(`${baseURL.replace(/\/v1$/, "")}/alpha/decisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}`, "X-Gateway-Method": metodo },
+        body: JSON.stringify({
+          model: config.modeloDeDecisao || MODELO_DE_DECISAO,
+          // Retenção zero sempre: a pergunta da pessoa pode ter nome de cliente (decisão de 06/12/2026).
+          provider: { zdr: true, data_collection: "deny" },
+          state: pedido.estado,
+          questions: { [pedido.pergunta.id]: { type: "choice", instructions: pedido.pergunta.instrucoes, criteria: pedido.pergunta.opcoes } },
+        }),
+        signal: signal ?? AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) throw new Error(`decisão HTTP ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+      const json = (await res.json()) as {
+        answers?: Record<string, { type?: string; choice?: string; probabilities?: Record<string, number>; confidence?: number }>;
+        usage?: { input_tokens?: number; output_tokens?: number; cost?: number };
+      };
+      await aoUsar?.({ entrada: json.usage?.input_tokens ?? 0, saida: json.usage?.output_tokens ?? 0, custoUsd: typeof json.usage?.cost === "number" ? json.usage.cost : null });
+      const r = json.answers?.[pedido.pergunta.id];
+      // Recusa, resposta faltando ou de outro tipo: "não respondido", nunca uma escolha.
+      if (r?.type !== "choice" || typeof r.choice !== "string" || !(r.choice in pedido.pergunta.opcoes)) return { escolha: null, probabilidades: {}, confianca: null };
+      return { escolha: r.choice, probabilidades: r.probabilities ?? {}, confianca: typeof r.confidence === "number" ? r.confidence : null };
     },
   };
 }

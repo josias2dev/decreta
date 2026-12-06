@@ -7,13 +7,12 @@
  */
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, FileText, FolderOpen, Hourglass, Scale, Sparkles, Square, Users, CalendarDays, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, FileText, FolderOpen, Hourglass, Square, Users, CalendarDays, type LucideIcon } from "lucide-react";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { ApiError, mensagemDoErro } from "@/lib/api";
 import { hora } from "@/lib/formato";
 import { DestinoDoLink, Markdown } from "@/lib/markdown";
-import { conversaQuery, conversasQuery, juntarEvento, perguntar, type AlvaraNaIa, type ConversaAberta, type ConversaNaLista, type Evento, type MensagemDaConversa, type Modo, type Parte } from "@/lib/perguntar";
-import { cn } from "@/lib/util";
+import { conversaQuery, conversasQuery, juntarEvento, perguntar, type AlvaraNaIa, type ConversaAberta, type ConversaNaLista, type Evento, type MensagemDaConversa, type Parte } from "@/lib/perguntar";
 import { Cartao, CartoesCompactos, cartoesDaResposta, erroDaParte, Passos, type OndeEsta } from "./cartoes-ia";
 import { CitacoesDaResposta } from "./citacoes-da-resposta";
 import { AvisoDoLimite, usoDaIaQuery } from "./limite-da-ia";
@@ -30,7 +29,6 @@ export interface Envio {
   perguntaId: string | null;
   /** O id com que o servidor grava a resposta (vem no "inicio"): a gravada toma o lugar da cópia, mesmo quando a pessoa para. */
   respostaId: string | null;
-  modo: Modo;
   partes: Parte[];
   estado: "enviando" | "pronto" | "parado" | "erro";
   erro?: string;
@@ -120,13 +118,13 @@ function daParaRepetir(err: unknown): boolean {
  */
 export function useEnviar() {
   const qc = useQueryClient();
-  return (p: { texto: string; modo: Modo; conversaId: string | null; refazer?: string | null; aoNascer?: (id: string) => void }) => {
+  return (p: { texto: string; conversaId: string | null; refazer?: string | null; aoNascer?: (id: string) => void }) => {
     let chave = p.conversaId ?? "nova";
     const anterior = envios.get(chave);
     if (anterior?.estado === "enviando") anterior.controlador.abort();
     else if (anterior) guardarNaConversa(qc, chave, anterior);
     const controlador = new AbortController();
-    envios.set(chave, { chave, conversaId: p.conversaId, pergunta: p.texto, perguntaId: p.refazer ?? null, respostaId: null, modo: p.modo, partes: [], estado: "enviando", mensagemId: null, controlador });
+    envios.set(chave, { chave, conversaId: p.conversaId, pergunta: p.texto, perguntaId: p.refazer ?? null, respostaId: null, partes: [], estado: "enviando", mensagemId: null, controlador });
     avisar();
     // Cada envio só mexe no que é seu: a resposta anterior pode fechar depois (o nome da conversa vem no fim dela).
     const meu = (f: (e: Envio) => Envio) => mudar(chave, (x) => (x.controlador === controlador ? f(x) : x));
@@ -160,7 +158,7 @@ export function useEnviar() {
       }
       meu((x) => ({ ...x, partes: juntarEvento(x.partes, e) }));
     };
-    perguntar({ texto: p.texto, modo: p.modo, conversaId: p.conversaId, ...(p.refazer ? { refazer: p.refazer } : {}) }, aoChegar, controlador.signal)
+    perguntar({ texto: p.texto, conversaId: p.conversaId, ...(p.refazer ? { refazer: p.refazer } : {}) }, aoChegar, controlador.signal)
       .then(() => meu((x) => (x.estado === "enviando" ? { ...x, estado: "pronto" } : x)))
       .catch((err) => {
         if (!controlador.signal.aborted) return meu((x) => (x.estado === "enviando" ? { ...x, estado: "erro", erro: mensagemDoErro(err), repetir: daParaRepetir(err) } : x));
@@ -521,8 +519,6 @@ export function IrParaOFim({ chegando, aoClicar }: { chegando: boolean; aoClicar
 /* ------------------------------------------------------------------ */
 
 export function Compositor({
-  modo,
-  aoMudarModo,
   aoEnviar,
   aoParar,
   ocupado,
@@ -532,8 +528,6 @@ export function Compositor({
   curto,
   irParaOFim,
 }: {
-  modo: Modo;
-  aoMudarModo: (m: Modo) => void;
   aoEnviar: (texto: string) => void;
   aoParar: () => void;
   ocupado: boolean;
@@ -586,7 +580,8 @@ export function Compositor({
       mandar();
     }
   };
-  const placeholder = modo === "jurisprudencia" ? (curto ? "Que tese você procura?" : "Que tese ou decisão você procura?") : curto ? "Pergunte sobre o escritório" : "Pergunte sobre prazos, processos, clientes ou o que precisar";
+  // Uma pergunta só: a IA vê se é sobre o escritório, sobre jurisprudência ou as duas coisas.
+  const placeholder = curto ? "Pergunte o que precisar" : "Pergunte sobre prazos, processos, clientes ou uma tese";
   return (
     <div className="dc-compositor">
       <AvisoDoLimite />
@@ -599,14 +594,6 @@ export function Compositor({
       >
         <textarea ref={campo} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} placeholder={placeholder} aria-label="Pergunta" enterKeyHint="send" />
         <div className="dc-compositor__barra">
-          <div className="dc-modos" role="radiogroup" aria-label="Modo">
-            <ModoBotao ligado={modo === "pergunte"} icone={Sparkles} aoClicar={() => aoMudarModo("pergunte")}>
-              Pergunte
-            </ModoBotao>
-            <ModoBotao ligado={modo === "jurisprudencia"} icone={Scale} aoClicar={() => aoMudarModo("jurisprudencia")}>
-              Jurisprudência
-            </ModoBotao>
-          </div>
           <div className="dc-compositor__direita">
             {irParaOFim}
             {ocupado ? (
@@ -623,15 +610,6 @@ export function Compositor({
       </form>
       <p className="dc-compositor__nota">{rodape}</p>
     </div>
-  );
-}
-
-function ModoBotao({ ligado, icone: Icone, aoClicar, children }: { ligado: boolean; icone: LucideIcon; aoClicar: () => void; children: ReactNode }) {
-  return (
-    <button type="button" role="radio" aria-checked={ligado} className={cn("dc-modo", ligado && "is-on")} onClick={aoClicar}>
-      <Icone aria-hidden />
-      {children}
-    </button>
   );
 }
 

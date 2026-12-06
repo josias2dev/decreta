@@ -141,5 +141,12 @@ export function comMedidor(ia: Ia, preco: PrecoDeReferencia, aoUsar: (uso: UsoDa
         const custo = u.custoUsd ?? (u.entrada * preco.entrada + u.saida * preco.saida) / 1e6;
         return aoUsar({ metodo: "transcription", entrada: u.entrada, saida: u.saida, custoUsd: custo, estimado: u.custoUsd === null });
       }),
+    // O modelo de decisão cobra só a entrada, a centavos por milhão: sem o custo na resposta, conta zero (o preço de referência é de modelo de texto).
+    ...(ia.decidir
+      ? {
+          decidir: (metodo, pedido, signal) =>
+            ia.decidir!(metodo, pedido, signal, (u) => aoUsar({ metodo, entrada: u.entrada, saida: u.saida, custoUsd: u.custoUsd ?? 0, estimado: u.custoUsd === null })),
+        }
+      : {}),
   };
 }

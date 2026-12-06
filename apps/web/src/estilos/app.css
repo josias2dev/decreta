@@ -663,6 +663,11 @@ a.dc-linhas__item:hover { background: color-mix(in srgb, var(--superficie-2) 55%
 .dc-tabela--docs .dc-celula__1:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--sombra-foco); }
 
 .dc-doc { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+/* O documento por cima da tela (fonte do briefing, documento da movimentação): folha à direita no computador, tela inteira no celular. */
+.dc-folha-doc { position: fixed; z-index: 51; top: 0; right: 0; bottom: 0; width: min(880px, 92vw); box-sizing: border-box; background: var(--superficie); border-left: 1px solid var(--borda); box-shadow: var(--sombra-flutuante); outline: none; animation: dc-folha-doc-entra .18s ease-out; }
+.dc-folha-doc.dc-celular { left: 0; width: 100%; border-left: 0; padding-top: env(safe-area-inset-top); overflow-y: auto; }
+@keyframes dc-folha-doc-entra { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dc-folha-doc { animation: none; } }
 .dc-doc[aria-busy] { background: var(--superficie-2); }
 .dc-doc__topo { flex: none; display: flex; align-items: center; gap: var(--space-2-half); min-height: var(--altura-painel-topo); box-sizing: border-box; padding: var(--space-2) var(--space-2) var(--space-2) var(--respiro-painel); border-bottom: 1px solid var(--borda); }
 .dc-doc__nome { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--texto-corpo)/var(--linha-corpo) var(--font-sans); color: var(--tinta); }
@@ -1024,15 +1029,10 @@ a.dc-cartao-ia__nome:hover { text-decoration: underline; text-underline-offset: 
 .dc-compositor__caixa:focus-within { border-color: var(--foco); box-shadow: 0 0 0 1px var(--foco); }
 .dc-compositor__caixa textarea { width: 100%; min-height: var(--space-6); max-height: 200px; padding: var(--space-half) 0; border: 0; outline: none; resize: none; background: transparent; font: 400 var(--texto-campo)/var(--linha-campo) var(--font-sans); color: var(--tinta); }
 .dc-compositor__caixa textarea::placeholder { color: var(--tinta-3); }
-.dc-compositor__barra { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* Sem o seletor de modo (a IA decide se a pergunta é do escritório ou de jurisprudência): o enviar fica à direita. */
+.dc-compositor__barra { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .dc-compositor__direita { display: flex; align-items: center; gap: var(--space-1-half); }
-.dc-modos { display: inline-flex; gap: var(--space-half); padding: var(--space-half); border-radius: var(--radius-md); background: var(--superficie-2); }
-.dc-modo { display: inline-flex; align-items: center; gap: var(--space-1); height: var(--altura-controle-sm); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; font: 500 var(--texto-meta)/var(--linha-meta) var(--font-sans); color: var(--tinta-2); cursor: pointer; transition: color var(--transicao); }
-.dc-modo svg { width: var(--space-3); height: var(--space-3); }
-.dc-modo:hover { color: var(--tinta); }
-.dc-modo.is-on { background: var(--superficie); color: var(--tinta); box-shadow: 0 0 0 1px var(--borda); }
-.dc-modo.is-on svg { color: var(--acento); }
-.dc-modo:focus-visible, .dc-compositor__enviar:focus-visible, .dc-sugestao-ia:focus-visible { outline: none; box-shadow: var(--sombra-foco); }
+.dc-compositor__enviar:focus-visible, .dc-sugestao-ia:focus-visible { outline: none; box-shadow: var(--sombra-foco); }
 .dc-compositor__enviar { display: grid; place-items: center; flex: none; width: var(--altura-controle); height: var(--altura-controle); padding: 0; border: 0; border-radius: 50%; background: var(--acento); color: var(--on-acento); cursor: pointer; transition: background-color var(--transicao); }
 .dc-compositor__enviar svg { width: var(--space-4); height: var(--space-4); }
 .dc-compositor__enviar:disabled { background: var(--superficie-2); color: var(--tinta-3); box-shadow: none; cursor: default; }
@@ -1073,7 +1073,6 @@ a.dc-cartao-ia__nome:hover { text-decoration: underline; text-underline-offset: 
 .dc-chat--celular .dc-topo .dc-btn--fantasma { text-decoration: none; }
 .dc-celular .dc-compositor__caixa { padding: var(--space-2-half) var(--space-2-half) var(--space-2) var(--space-3-half); }
 .dc-celular .dc-compositor__enviar, .dc-celular .dc-chat__ir-fim { width: 40px; height: 40px; }
-.dc-celular .dc-modo { height: 32px; padding: 0 var(--space-3); }
 .dc-celular .dc-compositor__nota { display: none; }
 /* No celular as sugestões viram botões de uma linha, duas por fileira: cabe tudo sem rolar. */
 .dc-celular .dc-sugestoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
@@ -1155,6 +1154,11 @@ a.dc-cartao-ia__nome:hover { text-decoration: underline; text-underline-offset: 
 .dc-marca__hora { flex: none; font-weight: 600; }
 a.dc-marca:hover { filter: brightness(0.96); }
 a.dc-marca:focus-visible { outline: none; box-shadow: var(--sombra-foco); }
+/* A tarefa no mês é um botão de marcar: sem a moldura do botão, com o fundo de quando passa o mouse. */
+.dc-marca--marcavel { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.dc-marca--marcavel:hover { background: var(--superficie-2); }
+.dc-marca--marcavel:focus-visible { outline: none; box-shadow: var(--sombra-foco); }
+.dc-marca--feita .dc-marca__texto { text-decoration: line-through; }
 .dc-marca--audiencia { background: var(--superficie); box-shadow: inset 0 0 0 1px var(--borda-forte); }
 .dc-marca--vencido { background: var(--vencido-suave); color: var(--vencido); }
 .dc-marca--hoje { background: var(--hoje-suave); color: var(--hoje); }

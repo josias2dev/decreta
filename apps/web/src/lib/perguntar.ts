@@ -293,7 +293,7 @@ const SILENCIO_MS = 45_000;
  * responde de novo a ela, sem gravar outra pergunta. Ligação que fecha antes
  * do "fim", ou que fica calada, é queda: a tela oferece "Tentar de novo".
  */
-export async function perguntar(corpo: { texto: string; modo: Modo; conversaId?: string | null; processoId?: string | null; refazer?: string }, aoChegar: (e: Evento) => void, signal?: AbortSignal): Promise<void> {
+export async function perguntar(corpo: { texto: string; conversaId?: string | null; processoId?: string | null; refazer?: string }, aoChegar: (e: Evento) => void, signal?: AbortSignal): Promise<void> {
   const res = await fetch(`${API_URL}/api/app/ia/perguntar`, {
     method: "POST",
     credentials: "include",

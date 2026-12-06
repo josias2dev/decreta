@@ -232,6 +232,20 @@ test.describe("tarefa, na agenda", () => {
     await expect(aviso(page).getByText("Tarefa feita.")).toBeVisible();
   });
 
+  for (const vista of ["lista", "semana", "mes"]) {
+    test(`clicar na tarefa muda o status, na vista ${vista}`, async ({ page }) => {
+      // Só a tarefa, hoje: no mês ela aparece na célula do dia (com o dia cheio, ficaria atrás do "+N outros").
+      const agenda = amostras.agenda!.corpo as { hoje: string; dias: { itens: { tipo: string; titulo: string }[] }[] };
+      const item = agenda.dias.flatMap((d) => d.itens).find((i) => i.tipo === "tarefa" && i.titulo === TAREFA)!;
+      const api = await abrir(page, `/agenda?vista=${vista}`, new ApiFalsa().responder("/agenda", { ...agenda, dias: [{ dia: agenda.hoje, itens: [{ ...item, concluida: false }] }] }));
+      // No mês, a tarefa que vale é a da célula do dia (a mesma está no painel do dia escolhido, ao lado).
+      const tarefa = (vista === "mes" ? page.locator(".dc-mes__itens") : page.locator("main")).getByText(TAREFA).first();
+      await tarefa.click();
+      await expect.poll(() => api.mudancas(/\/tarefas\/.+\/concluir$/).length).toBe(1);
+      await expect(aviso(page).getByText("Tarefa feita.")).toBeVisible();
+    });
+  }
+
   test("o servidor recusa: desmarca e avisa", async ({ page }) => {
     await abrir(page, "/agenda?vista=lista");
     const soltar = await portao(page, /\/api\/app\/tarefas\/.+\/concluir/);

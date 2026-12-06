@@ -81,13 +81,17 @@ describe.skipIf(!hasTestDatabase)("cliente sem IA: nada dos casos dele vai a um 
   test("resumo, chat, briefing e peça do processo são recusados sem chamar a IA", async () => {
     const [prazo] = await t.owner<{ id: string }[]>`select id from prazos where processo_id = ${processoId} limit 1`;
     ia.chamadas.length = 0;
+    // A triagem do Perguntar (modelo de decisão) também não recebe a pergunta: com a decisão preparada, a chamada apareceria em `chamadas`.
+    ia.decisao = { escolha: "escritorio", probabilidades: { escritorio: 0.99 }, confianca: 0.99 };
     await recusada(call(`/ia/resumo/${processoId}`, { method: "POST" }));
     await recusada(call(`/ia/chat/${processoId}`, { method: "POST", json: { texto: "O que o laudo concluiu?" } }));
     await recusada(call(`/ia/briefing/${prazo!.id}`, { method: "POST" }));
     await recusada(call("/pecas", { method: "POST", json: { processoId, tipo: "manifestacao-laudo", instrucoes: "" } }));
     await recusada(call("/ia/perguntar", { method: "POST", json: { texto: "Resuma este processo.", processoId } }));
     await recusada(call("/ia/campo", { method: "POST", json: { campo: "resumo-atendimento", modo: "escrever", texto: "A cliente ligou pedindo notícias do laudo.", alvo: { clienteId } } }));
+    ia.decisao = null;
     expect(ia.chamadas).toEqual([]);
+    expect(ia.decididos).toEqual([]);
   });
 
   test("a publicação do processo não vai à IA, nem pela tela nem pela rotina de fundo", async () => {

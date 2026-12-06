@@ -5,7 +5,7 @@
  * numa gaveta.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, Banknote, Calculator, CalendarDays, CircleDollarSign, Ellipsis, FolderOpen, Hourglass, Inbox, MessageSquare, MessagesSquare, PanelLeft, Pencil, Pin, PinOff, Scale, Search, SquarePen, Trash2, Wallet, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -17,7 +17,7 @@ import { api, ApiError, mensagemDoErro } from "@/lib/api";
 import { useCelular } from "@/lib/celular";
 import { euQuery } from "@/lib/consultas";
 import { diaCurto, diaDaSemana, diaDoInstante, hora, numero } from "@/lib/formato";
-import { conversaQuery, conversasQuery, type ConversaAberta, type ConversaNaLista, type Modo } from "@/lib/perguntar";
+import { conversaQuery, conversasQuery, type ConversaAberta, type ConversaNaLista } from "@/lib/perguntar";
 import type { Eu } from "@/lib/tipos";
 import { cn } from "@/lib/util";
 
@@ -39,19 +39,15 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
   const estreito = useMedia("(max-width: 1099px)");
   const navigate = useNavigate();
   const eu = useQuery(euQuery);
-  const search = useSearch({ strict: false }) as { modo?: Modo };
   const conversas = useQuery({ ...conversasQuery, queryFn: () => api<{ conversas: ConversaNaLista[] }>("/ia/conversas") });
   const aberta = useQuery({ ...conversaQuery(conversaId ?? "nova"), queryFn: () => api<ConversaAberta>(`/ia/conversas/${conversaId}`), enabled: !!conversaId });
   const envio = useEnvio(conversaId ?? "nova");
   const enviar = useEnviar();
-  const [modoNovo, setModoNovo] = useState<Modo>(search.modo ?? "pergunte");
   const [sugerido, setSugerido] = useState<{ texto: string; n: number }>();
   const [gaveta, setGaveta] = useState(false);
   const [historicoEscondido, setHistoricoEscondido] = usePreferencia("dc-perguntar-historico", false);
-  // Na conversa aberta, o modo é o dela até a pessoa trocar no campo.
-  const [modoEscolhido, setModoEscolhido] = useState<Modo | null>(null);
-  useEffect(() => setModoEscolhido(null), [conversaId]);
-  const modo: Modo = conversaId ? (modoEscolhido ?? envio?.modo ?? aberta.data?.conversa.modo ?? "pergunte") : modoNovo;
+  // A pessoa não escolhe modo: a conversa ganha o selo de Jurisprudência quando uma resposta foi ao acervo.
+  const deJurisprudencia = !!conversaId && (aberta.data?.conversa.modo ?? conversas.data?.conversas.find((k) => k.id === conversaId)?.modo) === "jurisprudencia";
 
   const mensagens = aberta.data?.mensagens ?? [];
   const ocupado = envio?.estado === "enviando";
@@ -73,14 +69,9 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
   }, [conversaId, envio, mensagens]);
 
   const aoNascer = (id: string) => void navigate({ to: "/perguntar/$id", params: { id }, replace: true });
-  const mandar = (texto: string) => enviar({ texto, modo, conversaId, aoNascer });
+  const mandar = (texto: string) => enviar({ texto, conversaId, aoNascer });
   // Caiu depois de a pergunta ser gravada: refaz a mesma, sem gravar outra.
-  const tentarDeNovo = (e: Envio) => enviar({ texto: e.pergunta, modo: e.modo, conversaId, refazer: conversaId ? e.perguntaId : null, aoNascer });
-  const mudarModo = (m: Modo) => {
-    if (conversaId) return setModoEscolhido(m);
-    setModoNovo(m);
-    void navigate({ to: "/perguntar", search: m === "jurisprudencia" ? { modo: m } : {}, replace: true });
-  };
+  const tentarDeNovo = (e: Envio) => enviar({ texto: e.pergunta, conversaId, refazer: conversaId ? e.perguntaId : null, aoNascer });
 
   const naoAchou = aberta.error instanceof ApiError && aberta.error.status === 404;
   // Na prévia (sem servidor) o Perguntar responde com a IA de mentira dela; nas outras telas a IA continua como o /eu diz.
@@ -103,8 +94,6 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
   );
   const compositor = ia && !naoAchou && (
     <Compositor
-      modo={modo}
-      aoMudarModo={mudarModo}
       aoEnviar={mandar}
       aoParar={() => envio?.controlador.abort()}
       ocupado={ocupado}
@@ -148,7 +137,6 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
     conversa = (
       <BoasVindas
         eu={eu.data}
-        modo={modoNovo}
         aoSugerir={(texto, enviarJa) => (enviarJa ? mandar(texto) : setSugerido({ texto, n: Date.now() }))}
         campo={celular ? null : compositor}
         recentes={historicoEmGaveta ? conversas.data?.conversas : undefined}
@@ -158,7 +146,7 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
   } else {
     conversa = (
       <div className="dc-chat__coluna">
-        {modo === "jurisprudencia" && <AvisoJurisprudencia />}
+        {deJurisprudencia && <AvisoJurisprudencia />}
         <Mensagens conversaId={conversaId} mensagens={mensagens} envio={envio} aoTentarDeNovo={tentarDeNovo} />
       </div>
     );
@@ -190,7 +178,7 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
           </button>
           <div className="dc-topo__texto">
             <h1 className="dc-topo__titulo">{vazia ? "Perguntar" : titulo}</h1>
-            <span className="dc-topo__sobre">{modo === "jurisprudencia" ? "Jurisprudência" : "Só você vê esta conversa"}</span>
+            <span className="dc-topo__sobre">{deJurisprudencia ? "Jurisprudência" : "Só você vê esta conversa"}</span>
           </div>
           <button type="button" className="dc-btn dc-btn--fantasma" aria-label="Conversas" onClick={() => setGaveta(true)}>
             <MessagesSquare />
@@ -228,7 +216,7 @@ function Perguntar({ conversaId }: { conversaId: string | null }) {
             <PanelLeft />
           </button>
           <h1 className="dc-chat__titulo">{titulo}</h1>
-          {modo === "jurisprudencia" && (
+          {deJurisprudencia && (
             <span className="dc-selo dc-selo--ia">
               <Scale aria-hidden /> Jurisprudência
             </span>
@@ -315,14 +303,12 @@ interface Sugestao {
 
 function BoasVindas({
   eu,
-  modo,
   aoSugerir,
   campo,
   recentes,
   aoVerTodas,
 }: {
   eu: Eu;
-  modo: Modo;
   aoSugerir: (texto: string, enviarJa: boolean) => void;
   campo: ReactNode;
   /** Quando o histórico fica na gaveta (celular, tela estreita): as últimas conversas à mão. */
@@ -330,42 +316,36 @@ function BoasVindas({
   aoVerTodas: () => void;
 }) {
   const hoje = diaDoInstante(new Date().toISOString());
-  const sugestoes: Sugestao[] =
-    modo === "jurisprudencia"
+  // Uma lista só: o escritório e a jurisprudência, sem escolher modo (a IA vê o que a pergunta pede).
+  const sugestoes: Sugestao[] = [
+    // O texto pede o que o número conta: prazos em aberto até daqui a 7 dias, com os vencidos (menu.prazos), e só as publicações novas (menu.publicacoes).
+    { icone: Hourglass, titulo: "Prazos da semana", texto: "Quais prazos vencem nos próximos 7 dias? Algum já venceu?", n: eu.menu.prazos || null },
+    { icone: Inbox, titulo: "Publicações novas", texto: "Resuma as publicações novas, sem as pendentes, e diga o que cada uma pede", n: eu.menu.publicacoes || null },
+    { icone: CalendarDays, titulo: "Minha semana", texto: "O que tenho nos próximos 7 dias? Audiências, prazos e tarefas" },
+    { icone: FolderOpen, titulo: "Em que pé está", texto: "Em que pé está o processo de ", completar: true, ajuda: "Diga o cliente ou o número do processo" },
+    { icone: Calculator, titulo: "Contar um prazo", texto: "Publicado hoje, 15 dias úteis vence quando?" },
+    // Sem tribunal escrito: o servidor diz à IA qual é o do escritório.
+    { icone: Scale, titulo: "Jurisprudência", texto: "O que os tribunais dizem sobre dano moral por negativa de cobertura de plano de saúde?" },
+    { icone: Scale, titulo: "Tese para um caso", texto: "Que teses servem para o processo ", completar: true, ajuda: "Diga o número ou o cliente do processo" },
+    { icone: Banknote, titulo: "Alvarás a receber", texto: "Quais alvarás ainda não foram repassados aos clientes?", n: eu.menu.alvaras || null },
+    { icone: Banknote, titulo: "Alvarás parados", texto: "Quais alvarás estão parados? Diga há quantos dias cada um está na etapa" },
+    // Dinheiro do escritório: só para quem vê o Financeiro (sócios e quem eles liberaram). A IA também recusa sem o acesso.
+    ...(eu.usuario.financeiro
       ? [
-          // Sem tribunal escrito: o servidor diz à IA qual é o do escritório.
-          { icone: Scale, titulo: "Plano de saúde", texto: "Dano moral por negativa de cobertura de plano de saúde" },
-          { icone: Scale, titulo: "DPVAT", texto: "Termo inicial da correção monetária no seguro DPVAT" },
-          { icone: Scale, titulo: "Honorários", texto: "Honorários na desistência da ação antes da citação" },
-          { icone: Scale, titulo: "Tese para um caso", texto: "Que teses servem para o processo ", completar: true, ajuda: "Diga o número ou o cliente do processo" },
+          { icone: CircleDollarSign, titulo: "Quem está devendo", texto: "Quem está devendo honorários ao escritório? Mostre quanto cada cliente deve e desde quando" },
+          { icone: Wallet, titulo: "Honorários do mês", texto: "Quanto tenho a receber de honorários neste mês? Mostre as parcelas por vencimento" },
         ]
-      : [
-          // O texto pede o que o número conta: prazos em aberto até daqui a 7 dias, com os vencidos (menu.prazos), e só as publicações novas (menu.publicacoes).
-          { icone: Hourglass, titulo: "Prazos da semana", texto: "Quais prazos vencem nos próximos 7 dias? Algum já venceu?", n: eu.menu.prazos || null },
-          { icone: Inbox, titulo: "Publicações novas", texto: "Resuma as publicações novas, sem as pendentes, e diga o que cada uma pede", n: eu.menu.publicacoes || null },
-          { icone: CalendarDays, titulo: "Minha semana", texto: "O que tenho nos próximos 7 dias? Audiências, prazos e tarefas" },
-          { icone: FolderOpen, titulo: "Em que pé está", texto: "Em que pé está o processo de ", completar: true, ajuda: "Diga o cliente ou o número do processo" },
-          { icone: Calculator, titulo: "Contar um prazo", texto: "Publicado hoje, 15 dias úteis vence quando?" },
-          { icone: Banknote, titulo: "Alvarás a receber", texto: "Quais alvarás ainda não foram repassados aos clientes?", n: eu.menu.alvaras || null },
-          { icone: Banknote, titulo: "Alvarás parados", texto: "Quais alvarás estão parados? Diga há quantos dias cada um está na etapa" },
-          // Dinheiro do escritório: só para quem vê o Financeiro (sócios e quem eles liberaram). A IA também recusa sem o acesso.
-          ...(eu.usuario.financeiro
-            ? [
-                { icone: CircleDollarSign, titulo: "Quem está devendo", texto: "Quem está devendo honorários ao escritório? Mostre quanto cada cliente deve e desde quando" },
-                { icone: Wallet, titulo: "Honorários do mês", texto: "Quanto tenho a receber de honorários neste mês? Mostre as parcelas por vencimento" },
-              ]
-            : []),
-        ];
+      : []),
+  ];
   return (
     <div className="dc-chat__coluna dc-boas-vindas">
       <div className="dc-boas-vindas__texto">
         <h2>
           {saudacao()}, {eu.usuario.apelido}
         </h2>
-        <p>{modo === "jurisprudencia" ? "Diga a tese ou o caso. A IA explica o que costuma prevalecer e dá os termos de busca para os tribunais." : "Pergunte sobre os prazos, processos, publicações e clientes do escritório. A IA consulta os dados, responde e mostra o que achou para você agir dali mesmo."}</p>
+        <p>Pergunte sobre os prazos, processos, publicações e clientes do escritório, ou sobre uma tese. A IA consulta os dados e o acervo de precedentes, responde e mostra o que achou para você agir dali mesmo.</p>
       </div>
       {campo}
-      {modo === "jurisprudencia" && <AvisoJurisprudencia />}
       <div className="dc-sugestoes">
         {sugestoes.map((s) => (
           <button key={s.titulo} type="button" className="dc-sugestao-ia" onClick={() => aoSugerir(s.texto, !s.completar)}>

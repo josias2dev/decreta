@@ -1,5 +1,5 @@
 /** IA de mentira para os testes: responde por ação (o X-Gateway-Method) com o que o teste deixou preparado. */
-import type { Ia, MetodoIa } from "@decreta/ia";
+import type { Decisao, Ia, MetodoIa, PedidoDeDecisao } from "@decreta/ia";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 
 const uso = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } };
@@ -17,6 +17,10 @@ export interface IaFalsa extends Ia {
   chamadas: MetodoIa[];
   /** O último pedido de cada ação (o prompt que a IA recebeu). */
   pedidos: Partial<Record<MetodoIa, unknown>>;
+  /** O que o modelo de decisão responde (a triagem do Perguntar). Sem nada: não decide, e a pergunta vai para o assistente completo. */
+  decisao: Decisao | null;
+  /** Os pedidos que chegaram ao modelo de decisão. */
+  decididos: PedidoDeDecisao[];
 }
 
 export function iaFalsa(): IaFalsa {
@@ -81,6 +85,16 @@ export function iaFalsa(): IaFalsa {
       chamadas.push("transcription");
       await aoUsar?.({ entrada: 300, saida: 60, custoUsd: 0.002 });
       return falsa.transcricao;
+    },
+    decisao: null,
+    decididos: [],
+    // Sem decisão preparada, a triagem não acontece (nem chamada, nem gasto): os testes de antes continuam com as mesmas contas.
+    decidir: async (metodo, pedido, _signal, aoUsar) => {
+      if (!falsa.decisao) return { escolha: null, probabilidades: {}, confianca: null };
+      chamadas.push(metodo);
+      falsa.decididos.push(pedido);
+      await aoUsar?.({ entrada: 230, saida: 0, custoUsd: 0.00001 });
+      return falsa.decisao;
     },
   };
   return falsa;

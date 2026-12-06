@@ -5,6 +5,7 @@ import {
   briefingDoPrazo,
   conversar,
   conversarComAssistente,
+  triarPergunta,
   ehTetoDoGateway,
   FalhaNaConsulta,
   FALHOU,
@@ -68,6 +69,8 @@ export const PULSO_MS = 15_000;
 
 /** Quanto a ligação espera, depois do fim, pelo nome da conversa (que a IA começa a dar no meio da resposta). */
 const ESPERA_PELO_NOME = 4_000;
+/** Quanto a pergunta espera pela triagem (responde em ~0,4 s); passou disto, vai para o assistente completo. */
+const TETO_DA_TRIAGEM_MS = 2_500;
 /** Mensagens que voltam para a IA: as últimas 40 a 59, cortadas de 20 em 20 (o começo muda pouco e o cache da IA vale). */
 const HISTORICO = 40;
 const PODA = 20;
@@ -433,7 +436,9 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
         .select({ id: mensagensIa.id, partes: mensagensIa.partes })
         .from(mensagensIa)
         .innerJoin(conversas, eq(conversas.id, mensagensIa.conversaId))
-        .where(and(eq(mensagensIa.id, b.mensagemId), eq(conversas.id, conversaId), daPessoa(c)));
+        .where(and(eq(mensagensIa.id, b.mensagemId), eq(conversas.id, conversaId), daPessoa(c)))
+        // Dois toques ao mesmo tempo (duas abas, ou sair e voltar com o pedido indo): o segundo espera o primeiro e acha a tarefa já anotada.
+        .for("update", { of: mensagensIa });
       const parte = m?.partes?.find((p) => p.tipo === "ferramenta" && p.id === b.ferramentaId && p.nome === "proporTarefa");
       if (!m || parte?.tipo !== "ferramenta" || !parte.saida) falha(404, "nao_encontrado");
       const proposta = parte.saida as { titulo: string; dia: string; detalhe: string | null; responsavel: { id: string } | null; processo: { id: string } | null; cliente: { id: string } | null; criada?: { id: string }; descartada?: boolean };
@@ -478,7 +483,8 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
       z
         .object({
           texto: z.string().trim().min(1).max(4000),
-          modo: z.enum(["pergunte", "jurisprudencia"]).default("pergunte"),
+          /** Não escolhe mais nada: a IA decide a cada pergunta se consulta o escritório, o acervo ou os dois. Fica aceito para as telas que ainda mandam. */
+          modo: z.enum(["pergunte", "jurisprudencia"]).optional(),
           conversaId: z.string().uuid().nullable().optional(),
           /** Processo de onde a pessoa abriu o Perguntar (só vale ao começar a conversa). */
           processoId: z.string().uuid().nullable().optional(),
@@ -494,10 +500,10 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
       if (b.conversaId) {
         [conversa] = await tx.select().from(conversas).where(and(eq(conversas.id, b.conversaId), daPessoa(c)));
         if (!conversa) falha(404, "nao_encontrado");
-        if (conversa.modo !== b.modo) await tx.update(conversas).set({ modo: b.modo }).where(eq(conversas.id, conversa.id));
       } else {
         const [p] = b.processoId ? await tx.select({ id: processos.id }).from(processos).where(eq(processos.id, b.processoId)) : [];
-        [conversa] = await tx.insert(conversas).values({ organizationId: orgId, userId, titulo: tituloProvisorio(b.texto), modo: b.modo, processoId: p?.id ?? null }).returning();
+        // Começa como conversa do escritório; vira de jurisprudência (o ícone do histórico) quando uma resposta vai ao acervo.
+        [conversa] = await tx.insert(conversas).values({ organizationId: orgId, userId, titulo: tituloProvisorio(b.texto), modo: "pergunte", processoId: p?.id ?? null }).returning();
       }
       const k = conversa!;
       // Aberta num processo de cliente que recusou a IA: nada fica gravado (a transação volta).
@@ -538,10 +544,13 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
     const { conversa, pergunta } = preparado;
     const respostaId = randomUUID();
     esperarResposta(pergunta.id, respostaId);
+    // A triagem (MP-5): o modelo de decisão diz se a pergunta é do escritório ou de jurisprudência; na dúvida, o assistente completo.
+    // Vem depois da trava do cliente sem IA (acima): a pergunta de um processo desses nunca sai para a triagem.
+    const caminho = await triarPergunta(ia, { texto: pergunta.texto, anterior: preparado.historico.filter((m) => m.papel === "ia").at(-1)?.texto }, AbortSignal.timeout(TETO_DA_TRIAGEM_MS));
     const r = conversarComAssistente(
       ia,
       {
-        modo: b.modo,
+        caminho,
         quem: {
           nome: c.get("userNome"),
           cargo: preparado.cargo,
@@ -569,7 +578,8 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
             aberto = false;
           }
         };
-        enviar({ t: "inicio", conversa: { id: conversa.id, titulo: conversa.titulo, modo: b.modo }, pergunta: { id: pergunta.id }, resposta: { id: respostaId } });
+        // A pergunta que a triagem disse de jurisprudência já chega com o selo; as outras ganham quando a resposta vai ao acervo.
+        enviar({ t: "inicio", conversa: { id: conversa.id, titulo: conversa.titulo, modo: caminho === "jurisprudencia" ? "jurisprudencia" : conversa.modo }, pergunta: { id: pergunta.id }, resposta: { id: respostaId } });
         // Para sozinho quando a ligação fecha, mesmo se algo abaixo der errado antes do fim.
         const pulso: ReturnType<typeof setInterval> = setInterval(() => (aberto ? enviar({ t: "ping" }) : clearInterval(pulso)), PULSO_MS);
         const partes: ParteDaMensagem[] = [];
@@ -621,7 +631,7 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
           }
         } catch (err) {
           if (!c.req.raw.signal.aborted) {
-            deps.log("conversa com a IA caiu", { metodo: b.modo, error: err instanceof Error ? err.message : String(err) });
+            deps.log("conversa com a IA caiu", { metodo: "perguntar", error: err instanceof Error ? err.message : String(err) });
             teto = ehTetoDoGateway(err);
             if (teto) await registrarRecusa(deps, { organizationId: c.get("orgId"), userId: c.get("userId") }, "gateway");
             aviso = teto ? AVISOS.gateway : escrito.trim() ? "[A resposta parou no meio. Pergunte de novo.]" : "Não consegui responder agora. Tente de novo em instantes.";
@@ -648,6 +658,8 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
           partes.push({ tipo: "texto", texto: aviso });
           enviar({ t: "texto", v: `\n\n${aviso}` });
         }
+        // A resposta que foi ao acervo é pesquisa de jurisprudência: o "[n]" do texto remete a uma citação.
+        const foiAoAcervo = caminho === "jurisprudencia" || partes.some((x) => x.tipo === "ferramenta" && (x.nome === "buscarJurisprudencia" || x.nome === "citar"));
         // Nenhuma citação sem selo: as que passaram por citar já têm; as escritas direto no texto são conferidas aqui.
         if (escrito.trim()) {
           const conferidas = partes.flatMap((x) => (x.tipo === "ferramenta" && x.nome === "citar" && x.saida && typeof x.saida === "object" ? [x.saida as { chave?: unknown; n?: unknown }] : []));
@@ -655,8 +667,8 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
           const itens = await citacoesDoTexto({ db, log: deps.log }, orgId, escrito, citadas);
           // "[3]" no texto sem uma citação conferida com esse número: também sai com selo, de não verificada.
           const numeros = new Set(conferidas.map((s) => Number(s.n)));
-          // Só no modo Jurisprudência, onde "[n]" remete a uma citação; no Pergunte, "[1]" é só texto.
-          for (const m of b.modo === "jurisprudencia" ? escrito.matchAll(/\[(\d{1,2})\]/g) : []) {
+          // Só na resposta que foi ao acervo, onde "[n]" remete a uma citação; nas outras, "[1]" é só texto.
+          for (const m of foiAoAcervo ? escrito.matchAll(/\[(\d{1,2})\]/g) : []) {
             if (numeros.has(Number(m[1]))) continue;
             numeros.add(Number(m[1]));
             itens.push({ chave: `citacao:${m[1]}`, trecho: m[0], inicio: m.index!, selo: "nao_verificada", motivo: `A resposta remete a [${m[1]}], mas nenhuma citação com esse número foi conferida. Confira antes de usar.`, texto: null, fonte: null });
@@ -679,7 +691,10 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
               if (!outra) await tx.delete(mensagensIa).where(and(eq(mensagensIa.conversaId, conversa.id), eq(mensagensIa.papel, "ia"), depoisDa(pergunta.id)));
             }
             await tx.insert(mensagensIa).values({ id: respostaId, organizationId: orgId, conversaId: conversa.id, userId, papel: "ia", texto, partes });
-            await tx.update(conversas).set({ updatedAt: sql`now()` }).where(eq(conversas.id, conversa.id));
+            await tx
+              .update(conversas)
+              .set({ updatedAt: sql`now()`, ...(foiAoAcervo ? { modo: "jurisprudencia" as const } : {}) })
+              .where(eq(conversas.id, conversa.id));
             return true;
           }).catch((err) => {
             deps.log("resposta da IA não foi gravada", { error: err instanceof Error ? err.message : String(err) });

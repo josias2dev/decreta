@@ -36,7 +36,7 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
       body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
     });
   const perguntar = async (texto: string): Promise<Evento[]> => {
-    const r = await call("/ia/perguntar", { method: "POST", json: { texto, modo: "jurisprudencia" } });
+    const r = await call("/ia/perguntar", { method: "POST", json: { texto } });
     expect(r.status).toBe(200);
     return (await r.text())
       .split("\n")
@@ -76,7 +76,7 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
   });
 
   test("a IA busca no acervo e cita pela chave; o servidor monta cada citação com o selo, e a que não sustenta a afirmação vira ressalva", async () => {
-    ia.respostas.jurisprudencia = [
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
       { ferramentas: [{ nome: "buscarJurisprudencia", entrada: { busca: "plano de saúde internação" } }] },
       {
         ferramentas: [
@@ -141,8 +141,39 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
     expect(guardadas).toEqual(["verificada", "com_ressalva"]);
   });
 
+  test("a triagem (MP-5) diz que é jurisprudência: a conversa já começa com o selo, e a resposta vai no esforço da Jurisprudência desde a primeira rodada", async () => {
+    ia.decisao = { escolha: "jurisprudencia", probabilidades: { escritorio: 0.01, jurisprudencia: 0.98, ambos: 0.01 }, confianca: 0.97 };
+    ia.respostas.perguntar = ["não devia ser chamado"];
+    ia.respostas.jurisprudencia = ["Não achei precedente no acervo sobre isso."];
+    const antes = ia.chamadas.length;
+    try {
+      const eventos = await perguntar("Atraso de voo gera dano moral presumido?");
+      expect(eventos[0]).toMatchObject({ t: "inicio", conversa: { modo: "jurisprudencia" } });
+      // A triagem e depois a Jurisprudência, sem passar pelo Perguntar.
+      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "jurisprudencia"]);
+      expect(ia.decididos.at(-1)!.estado).toContain("Atraso de voo gera dano moral presumido?");
+      const k = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
+      expect(k.conversa.modo).toBe("jurisprudencia");
+    } finally {
+      ia.decisao = null;
+    }
+  });
+
+  test("a triagem diz que é do escritório: a conversa fica sem selo e a resposta fica no Perguntar (o acervo fica de fora: ver packages/ia/test/assistente.test.ts)", async () => {
+    ia.decisao = { escolha: "escritorio", probabilidades: { escritorio: 0.99, jurisprudencia: 0.005, ambos: 0.005 }, confianca: 0.98 };
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = ["Nada vence hoje."];
+    const antes = ia.chamadas.length;
+    try {
+      const eventos = await perguntar("Vence algo hoje?");
+      expect(eventos[0]).toMatchObject({ t: "inicio", conversa: { modo: "pergunte" } });
+      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "perguntar"]);
+    } finally {
+      ia.decisao = null;
+    }
+  });
+
   test("número que a IA escreveu por conta própria no texto também ganha selo (sem repetir o que já passou por citar)", async () => {
-    ia.respostas.jurisprudencia = [
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
       { ferramentas: [{ nome: "buscarJurisprudencia", entrada: { busca: "plano de saúde internação" } }] },
       { ferramentas: [{ nome: "citar", entrada: { chave: "sumula:STJ:302", trecho: "limita no tempo a internação hospitalar do segurado", afirmacao: "O plano não pode limitar o tempo de internação." } }] },
       "A Súmula 302 do STJ vale aqui [1]. O Tema 952 do STJ trata de outra coisa, e a Súmula 9999 do STJ eu não conferi.",
@@ -164,7 +195,7 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
   });
 
   test("chave que não veio da busca não vira citação, e o [n] que ficou no texto sai como não verificada", async () => {
-    ia.respostas.jurisprudencia = [
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = [
       // Sem buscar antes: a chave é bem formada, mas veio da cabeça do modelo.
       { ferramentas: [{ nome: "citar", entrada: { chave: "sumula:STJ:302", trecho: "limita no tempo a internação hospitalar do segurado", afirmacao: "O plano não pode limitar o tempo de internação." } }] },
       "O plano não pode limitar a internação [1], e há precedente para a cirurgia [2].",

@@ -5,19 +5,28 @@ import { abrir, amostras, ApiFalsa, euComIa, ids } from "./apoio";
 const processo = amostras.processo!.corpo;
 const laudo = (amostras.documentos!.corpo.itens as { id: string; evento: number | null; nome: string }[]).find((d) => d.evento === 87)!;
 
-test("5.1: a fonte do resumo abre o documento na folha citada", async ({ page }) => {
-  const api = new ApiFalsa().responder("/eu", euComIa);
-  api.responder(`/processos/${ids.processo}`, {
-    ...processo,
-    resumo: { ...processo.resumo, conteudo: { ...processo.resumo.conteudo, estrategia: "Apoiar o laudo, que fixa a invalidez em 40% (evento 87, fl. 3), e pedir o julgamento." } },
+for (const [onde, tela] of [["no computador", { width: 1440, height: 900 }], ["no celular", { width: 390, height: 844 }]] as const) {
+  test(`5.1, ${onde}: a fonte do resumo abre o documento por cima, na folha citada, e fechar volta ao processo`, async ({ page }) => {
+    await page.setViewportSize(tela);
+    const api = new ApiFalsa().responder("/eu", euComIa);
+    api.responder(`/processos/${ids.processo}`, {
+      ...processo,
+      resumo: { ...processo.resumo, conteudo: { ...processo.resumo.conteudo, estrategia: "Apoiar o laudo, que fixa a invalidez em 40% (evento 87, fl. 3), e pedir o julgamento." } },
+    });
+    await abrir(page, `/processos/${ids.processo}`, api);
+    const fonte = page.getByRole("link", { name: /^evento 87, fl\. 3: abrir o documento na folha 3$/ });
+    await expect(fonte).toBeVisible();
+    // O endereço continua sendo o da tela de Documentos (Ctrl+clique abre lá, em outra aba).
+    await expect(fonte).toHaveAttribute("href", new RegExp(`/documentos\\?doc=${laudo.id}&pagina=3$`));
+    await fonte.click();
+    const folha = page.getByRole("dialog", { name: laudo.nome });
+    await expect(folha).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/processos/${ids.processo}$`));
+    await folha.getByRole("button", { name: "Fechar o documento" }).click();
+    await expect(folha).toBeHidden();
+    await expect(fonte).toBeVisible();
   });
-  await abrir(page, `/processos/${ids.processo}`, api);
-  const fonte = page.getByRole("link", { name: /^evento 87, fl\. 3: abrir o documento na folha 3$/ });
-  await expect(fonte).toBeVisible();
-  await fonte.click();
-  await expect(page).toHaveURL(new RegExp(`/documentos\\?doc=${laudo.id}&pagina=3$`));
-  await expect(page.getByRole("region", { name: `Documento aberto: ${laudo.nome}` })).toBeVisible();
-});
+}
 
 const auditoria = {
   total: 10,

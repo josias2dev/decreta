@@ -134,7 +134,7 @@ test.describe("parar e cair no meio", () => {
     await roteiro(page, [{ e: inicio(PERGUNTA, uuid(104)) }, { portao: "refazendo" }, ...aosPoucos(TEXTO.slice(0, 60)), { e: { t: "fim", mensagem: { id: uuid(104) } } }]);
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await noPortao(page, "refazendo");
-    expect((await pedidos(page))[1]).toEqual({ texto: "Quais prazos vencem esta semana?", modo: "pergunte", conversaId: CONVERSA, refazer: PERGUNTA });
+    expect((await pedidos(page))[1]).toEqual({ texto: "Quais prazos vencem esta semana?", conversaId: CONVERSA, refazer: PERGUNTA });
     await expect(page.locator(".dc-chat__pergunta")).toHaveCount(1);
     // A resposta cortada, que o servidor apaga ao refazer, já sai da tela.
     await expect(page.getByText("[A resposta parou no meio. Pergunte de novo.]")).toHaveCount(0);

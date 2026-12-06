@@ -130,7 +130,7 @@ test.describe("larguras", () => {
     test("campo vazio numa linha, com o texto de exemplo curto: não pula ao digitar", async ({ page }) => {
       await abrir(page, `/perguntar/${ids.conversaSemana}`, comIa());
       const campo = page.getByRole("textbox", { name: "Pergunta" });
-      await expect(campo).toHaveAttribute("placeholder", "Pergunte sobre o escritório");
+      await expect(campo).toHaveAttribute("placeholder", "Pergunte o que precisar");
       const vazio = await campo.evaluate((el) => el.getBoundingClientRect().height);
       await campo.fill("Q");
       const comLetra = await campo.evaluate((el) => el.getBoundingClientRect().height);
@@ -399,12 +399,18 @@ test.describe("sugestões da conversa nova", () => {
     await expect.poll(() => api.mudancas("/ia/perguntar")[0]?.corpo).toMatchObject({ texto: "Quais prazos vencem nos próximos 7 dias? Algum já venceu?" });
   });
 
-  test("Jurisprudência: as sugestões não fixam um tribunal (o do escritório vai para a IA pelo servidor)", async ({ page }) => {
-    await abrir(page, "/perguntar", comIa());
-    await page.getByRole("radio", { name: "Jurisprudência" }).click();
+  test("sem modo para escolher: as sugestões do escritório e as de jurisprudência ficam juntas, sem fixar um tribunal", async ({ page }) => {
+    const api = await abrir(page, "/perguntar", comIa());
+    // A pessoa não escolhe entre Pergunte e Jurisprudência: a IA vê o que a pergunta pede.
+    await expect(page.getByRole("radiogroup", { name: "Modo" })).toHaveCount(0);
     const sugestoes = page.locator(".dc-sugestao-ia");
     await expect(sugestoes.first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /Plano de saúde/ })).toContainText("Dano moral por negativa de cobertura de plano de saúde");
+    await expect(page.getByRole("button", { name: /Prazos da semana/ })).toBeVisible();
+    const juris = page.getByRole("button", { name: /^Jurisprudência/ });
+    await expect(juris).toContainText("dano moral por negativa de cobertura de plano de saúde");
     for (const texto of await sugestoes.allInnerTexts()) expect(texto).not.toMatch(/\b(TJ|TRT|TRF)[A-Z0-9]*\b/);
+    await juris.click();
+    // A pergunta vai sem modo: quem decide é o servidor, a cada pergunta.
+    await expect.poll(() => api.mudancas("/ia/perguntar")[0]?.corpo).toEqual({ texto: "O que os tribunais dizem sobre dano moral por negativa de cobertura de plano de saúde?", conversaId: null });
   });
 });

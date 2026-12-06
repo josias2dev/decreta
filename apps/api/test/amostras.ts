@@ -247,7 +247,8 @@ try {
    */
   const comIa = createApp({ db: t.db, env, auth, rotas: createRotas({ ...dependencias, ia }), log: () => {} });
   const perguntar = async (corpo: Record<string, unknown>, roteiro: Passo[], titulo = "") => {
-    ia.respostas[corpo.modo === "jurisprudencia" ? "jurisprudencia" : "perguntar"] = roteiro;
+    // Uma conversa só: a resposta começa no Perguntar e, depois de ir ao acervo, segue na Jurisprudência (o mesmo roteiro).
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = roteiro;
     ia.titulo = titulo;
     const res = await comIa.request("/api/app/ia/perguntar", { method: "POST", headers: { cookie, origin: env.WEB_ORIGIN, "content-type": "application/json" }, body: JSON.stringify(corpo) });
     if (!res.ok) throw new Error(`perguntar: ${res.status} ${await res.text()}`);
