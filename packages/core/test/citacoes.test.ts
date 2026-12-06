@@ -112,6 +112,72 @@ describe("citações na peça", () => {
 
   test("artigo sem a norma não vira citação: não há o que conferir", () => {
     expect(chaves("Como dispõe o art. 5º, o prazo é de quinze dias, e o item 3 do contrato prevê multa.")).toEqual([]);
+    expect(chaves("Os arts. 186 e 927 tratam do dano, e o art. 5º, conforme a doutrina, também.")).toEqual([]);
+    expect(chaves("O contrato, art. 5º, prevê multa. A cláusula 3, art. 2, diz o mesmo.")).toEqual([]);
+  });
+
+  test("a norma antes do artigo: 'CPC, art. 9.999' e 'Lei 8.078/90, art. 99'", () => {
+    const texto =
+      "Aplica-se o CPC, art. 9.999, e também o CPC, art. 1.003, § 5º. A CF, art. 5º, LV, garante o contraditório. " +
+      "O fornecedor responde (Lei 8.078/90, art. 99; Lei nº 8.078/1990, art. 14).";
+    expect(chaves(texto)).toEqual([
+      "dispositivo:CPC:art9999",
+      "dispositivo:CPC:art1003_par5",
+      "dispositivo:CF:art5_inc55",
+      "dispositivo:LEI-8078-1990:art99",
+      "dispositivo:LEI-8078-1990:art14",
+    ]);
+    expect(extrairCitacoes("Nos termos do CPC, art. 9.999, decide-se.")[0]).toMatchObject({ trecho: "CPC, art. 9.999", inicio: 14 });
+  });
+
+  test("a norma depois do artigo, só com a vírgula: 'art. 9.999, CPC'", () => {
+    expect(chaves("Conforme o art. 9.999, CPC, e o art. 477, § 1º, CPC, e o art. 927, parágrafo único, CC.")).toEqual([
+      "dispositivo:CPC:art9999",
+      "dispositivo:CPC:art477_par1",
+      "dispositivo:CC:art927_par1u",
+    ]);
+    expect(extrairCitacoes("Conforme o art. 9.999, CPC, decide-se.")[0]).toMatchObject({ trecho: "art. 9.999, CPC", inicio: 11 });
+  });
+
+  test("a palavra depois do inciso não vira inciso: 'CPC, art. 300, civil' é o art. 300", () => {
+    const [c] = extrairCitacoes("Pelo CPC, art. 300, civil e processualmente.");
+    expect(c).toMatchObject({ chave: "dispositivo:CPC:art300", trecho: "CPC, art. 300" });
+  });
+
+  test("mais de um artigo de uma vez: cada um vira uma citação, com a sua chave", () => {
+    expect(chaves("Nos termos dos arts. 186 e 927 do CC, e dos artigos 14, 18 e 20 do Código de Defesa do Consumidor.")).toEqual([
+      "dispositivo:CC:art186",
+      "dispositivo:CC:art927",
+      "dispositivo:CDC:art14",
+      "dispositivo:CDC:art18",
+      "dispositivo:CDC:art20",
+    ]);
+    expect(chaves("Ver os arts. 1.022, 1.023 e 1.025-A da Lei nº 13.105/2015.")).toEqual([
+      "dispositivo:LEI-13105-2015:art1022",
+      "dispositivo:LEI-13105-2015:art1023",
+      "dispositivo:LEI-13105-2015:art1025-A",
+    ]);
+    // O trecho é o grupo inteiro: é como está escrito, e a marca da lei vai depois da norma.
+    const grupo = extrairCitacoes("Pelos arts. 186 e 927 do CC, indeniza.");
+    expect(grupo.map((c) => [c.trecho, c.inicio])).toEqual([
+      ["arts. 186 e 927 do CC", 6],
+      ["arts. 186 e 927 do CC", 6],
+    ]);
+  });
+
+  test("artigos seguidos de normas diferentes não se misturam", () => {
+    expect(chaves("Pelo art. 5º da CF, art. 6º do CDC, e pelo art. 186 do CC, art. 927 do CPC.")).toEqual([
+      "dispositivo:CF:art5",
+      "dispositivo:CDC:art6",
+      "dispositivo:CC:art186",
+      "dispositivo:CPC:art927",
+    ]);
+  });
+
+  test("o tema do TST é o IRR, com a chave que o acervo guarda", () => {
+    const texto = "Conforme o Tema 12 do TST e o Tema Repetitivo nº 1.023/TST.";
+    expect(chaves(texto)).toEqual(["irr:TST:12", "irr:TST:1023"]);
+    expect(extrairCitacoes(texto).map((c) => c.trecho)).toEqual(["Tema 12 do TST", "Tema Repetitivo nº 1.023/TST"]);
   });
 
   test("código revogado citado pelo ano antigo tem sigla própria: o artigo não é o do código atual", () => {
@@ -125,7 +191,9 @@ describe("citações na peça", () => {
 
   test("milhares de espaços depois de um artigo solto, de uma súmula ou de um recurso não travam a leitura", () => {
     const muitos = " ".repeat(20_000);
-    const texto = `art. 5${muitos}\nSúmula${muitos}7 do STJ e o REsp${muitos}1 e a Lei nº 8.213${muitos}/91`;
+    const texto =
+      `art. 5${muitos}\nSúmula${muitos}7 do STJ e o REsp${muitos}1 e a Lei nº 8.213${muitos}/91` +
+      `\nCPC,${muitos}art. 5 e arts. 1${muitos}e 2${muitos}e 3 e art. 9,${muitos}CPC e Tema${muitos}5 do TST`;
     const inicio = performance.now();
     chaves(texto);
     expect(performance.now() - inicio).toBeLessThan(500);

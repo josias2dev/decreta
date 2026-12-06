@@ -6,7 +6,8 @@
 
 import { lerCnj } from "./cnj.ts";
 
-export type TipoDeCitacao = "sumula" | "sumula_vinculante" | "tema" | "dispositivo" | "precedente" | "processo" | "oj";
+/** "irr": o tema de recurso repetitivo do TST ("Tema 12 do TST"), que o acervo guarda como "irr:TST:12". */
+export type TipoDeCitacao = "sumula" | "sumula_vinculante" | "tema" | "irr" | "dispositivo" | "precedente" | "processo" | "oj";
 
 export interface Citacao {
   tipo: TipoDeCitacao;
@@ -25,8 +26,8 @@ const TRIBUNAL = String.raw`(STF|STJ|TST|TSE|STM|TJ[A-Z]{2,3}|TRT-?\d{1,2}|TRF-?
 
 const SUMULA = new RegExp(String.raw`s[úu]mula(\s+vinculante)?\s+${NUMERO}(?:\s{0,3}(?:do|da|\/)\s{0,3}${TRIBUNAL})?`, "giu");
 
-/** "Tema 1.031 do STJ", "Tema Repetitivo nº 952/STJ" e "Tema 69 da Repercussão Geral" (do STF). */
-const TEMA = new RegExp(String.raw`tema\s+(?:repetitivo\s+)?${NUMERO}\s{0,3}(?:(?:do|\/)\s{0,3}(STJ|STF)|da\s+repercuss[ãa]o\s+geral)`, "giu");
+/** "Tema 1.031 do STJ", "Tema Repetitivo nº 952/STJ", "Tema 69 da Repercussão Geral" (do STF) e "Tema 12 do TST" (o IRR). */
+const TEMA = new RegExp(String.raw`tema\s+(?:repetitivo\s+)?${NUMERO}\s{0,3}(?:(?:do|\/)\s{0,3}(STJ|STF|TST)|da\s+repercuss[ãa]o\s+geral)`, "giu");
 
 /**
  * "REsp 1.737.412/SE", "AgInt no AREsp nº 1.234.567/SC", "ADI 3.159". Sem a bandeira "i": "re" e "ms" minúsculos são palavras.
@@ -63,17 +64,31 @@ const NORMAS: readonly [string, string][] = [
 ];
 const NORMA = String.raw`(${NORMAS.map(([re]) => `(?:${re})`).join("|")}|lei\s+(?:complementar\s+)?(?:n[º°o]?\.?\s{0,3})?(\d[\d.]*)\s{0,3}\/\s{0,3}(\d{2,4}))(?![\p{L}\d])`;
 
+/** O número do artigo, com a letra ("897-A"), o parágrafo e o inciso, quando vêm. */
+const PARTES_DO_ARTIGO =
+  String.raw`(\d[\d.]*)\s{0,3}(?:º|°|o\b)?(?:-([A-Z]))?` +
+  String.raw`(?:\s{0,3},\s{0,3}(?:§\s{0,3}(\d+)\s{0,3}º?|par[áa]grafo\s{1,3}([úu]nico|\d+)\s{0,3}º?))?` +
+  String.raw`((?:\s{0,3},\s{0,3}(inc(?:iso)?\.?\s{0,3})?([IVXLC]+)(?![\p{L}\d])))?`;
+
 /**
- * "art. 927, parágrafo único, do Código Civil", "art. 8º, § 3º, III, da Lei nº 12.527/2011".
- * Sem a norma ao lado não entra: "o art. 5º" sozinho não diz de qual lei.
+ * "art. 927, parágrafo único, do Código Civil", "art. 8º, § 3º, III, da Lei nº 12.527/2011"
+ * e, só com a vírgula, "art. 477, § 1º, CPC". Sem a norma ao lado não entra: "o art. 5º"
+ * sozinho não diz de qual lei.
  */
-const DISPOSITIVO = new RegExp(
-  String.raw`\bart(?:igo)?\.?\s{0,3}(\d[\d.]*)\s{0,3}(?:º|°|o\b)?(?:-([A-Z]))?` +
-    String.raw`(?:\s{0,3},\s{0,3}(?:§\s{0,3}(\d+)\s{0,3}º?|par[áa]grafo\s{1,3}([úu]nico|\d+)\s{0,3}º?))?` +
-    String.raw`(?:\s{0,3},\s{0,3}(?:inc(?:iso)?\.?\s{0,3})?([IVXLC]+)\b)?` +
+const DISPOSITIVO = new RegExp(String.raw`\bart(?:igo)?\.?\s{0,3}${PARTES_DO_ARTIGO}\s{0,3}(?:,?\s{0,3}(d[oa])\s{1,3}|,\s{0,3})${NORMA}`, "giu");
+
+/** A norma antes do artigo: "CPC, art. 1.003, § 5º", "Lei nº 8.078/1990, art. 14". */
+const NORMA_E_DISPOSITIVO = new RegExp(String.raw`(?<![\p{L}\d])${NORMA}\s{0,3},\s{0,3}art(?:igo)?\.?\s{0,3}${PARTES_DO_ARTIGO}`, "giu");
+
+/** Um número da lista de artigos: "186", "1.025-A". */
+const NUMERO_DA_LISTA = String.raw`(\d[\d.]*)\s{0,3}(?:º|°|o\b)?(?:-([A-Z]))?`;
+/** Mais de um artigo de uma vez: "arts. 186 e 927 do CC", "artigos 14, 18 e 20 do CDC". */
+const DISPOSITIVOS = new RegExp(
+  String.raw`\bart(?:igo)?s?\.?\s{0,3}((?:\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)(?:\s{0,3}(?:,\s{0,3}(?:e\s{1,3})?|e\s{1,3})\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)+)` +
     String.raw`\s{0,3},?\s{0,3}d[oa]\s{1,3}${NORMA}`,
   "giu",
 );
+const UM_DA_LISTA = new RegExp(NUMERO_DA_LISTA, "giu");
 
 const ROMANOS: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 };
 const arabico = (romano: string) =>
@@ -92,6 +107,54 @@ const tribunal = (t: string) => t.toUpperCase().replace("-", "");
 
 const NORMA_SOLTA = new RegExp(String.raw`(?<![\p{L}\d])${NORMA}`, "iu");
 
+/** Como no LexML: "art927_par1u" (parágrafo único), "art8_par3_inc3" (inciso em arábico). */
+function idDoDispositivo(art: string, letra?: string, par?: string, parNome?: string, inc?: string): string {
+  const paragrafo = par ?? (parNome && /nico$/i.test(parNome) ? "1u" : parNome);
+  return `art${semPontos(art)}${letra ? `-${letra.toUpperCase()}` : ""}${paragrafo ? `_par${paragrafo}` : ""}${inc ? `_inc${arabico(inc)}` : ""}`;
+}
+
+/** Inciso só em maiúsculas, ou com "inc.": "CPC, art. 300, civil" não tem inciso "civil". */
+const ehInciso = (inc: string | undefined, prefixo: string | undefined) => !!inc && (!!prefixo || inc === inc.toUpperCase());
+
+type DispositivoAchado = Citacao & { comPreposicao: boolean };
+
+/**
+ * Os artigos de lei, em três leituras, nesta ordem: o artigo e a norma ("art. 14 do CDC",
+ * "art. 477, § 1º, CPC"), a lista de artigos ("arts. 186 e 927 do CC") e a norma antes
+ * ("CPC, art. 1.003"). O que uma leitura achou sai do texto da seguinte: em "art. 5º da CF,
+ * art. 6º do CDC", a CF não é a norma do art. 6º. Na lista, cada artigo é uma citação com o
+ * mesmo trecho, o grupo inteiro: a marca da lei vai depois da norma, nunca entre os artigos.
+ */
+function dispositivos(texto: string): DispositivoAchado[] {
+  const saida: DispositivoAchado[] = [];
+  let resto = texto;
+  const tirar = (m: RegExpMatchArray, trecho: string) => (resto = resto.slice(0, m.index) + " ".repeat(trecho.length) + resto.slice(m.index! + trecho.length));
+  const chave = (norma: string, numero: string | undefined, ano: string | undefined, id: string) => `dispositivo:${siglaDaNorma(norma.trim(), numero, ano)}:${id}`;
+
+  for (const m of [...resto.matchAll(DISPOSITIVO)]) {
+    const [trecho, art, letra, par, parNome, , prefixo, inc, preposicao, norma, numero, ano] = m;
+    const id = idDoDispositivo(art!, letra, par, parNome, ehInciso(inc, prefixo) ? inc : undefined);
+    saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, id), trecho, inicio: m.index!, comPreposicao: !!preposicao });
+    tirar(m, trecho);
+  }
+  for (const m of [...resto.matchAll(DISPOSITIVOS)]) {
+    const [, lista, norma, numero, ano] = m;
+    const trecho = texto.slice(m.index!, m.index! + m[0].length);
+    for (const n of lista!.matchAll(UM_DA_LISTA)) {
+      saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, idDoDispositivo(n[1]!, n[2])), trecho, inicio: m.index!, comPreposicao: true });
+    }
+    tirar(m, trecho);
+  }
+  for (const m of [...resto.matchAll(NORMA_E_DISPOSITIVO)]) {
+    const [inteiro, norma, numero, ano, art, letra, par, parNome, blocoDoInciso, prefixo, inc] = m;
+    const comInciso = ehInciso(inc, prefixo);
+    // O inciso que não é inciso fica fora do trecho: a citação termina no artigo.
+    const trecho = texto.slice(m.index!, m.index! + inteiro.length - (blocoDoInciso && !comInciso ? blocoDoInciso.length : 0));
+    saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, idDoDispositivo(art!, letra, par, parNome, comInciso ? inc : undefined)), trecho, inicio: m.index!, comPreposicao: false });
+  }
+  return saida;
+}
+
 /**
  * A base legal de um prazo escrita como a citação espera: "CPC, art. 1.003, § 5º" e
  * "art. 477, § 1º, CPC" viram "art. 1.003, § 5º do CPC", e "arts. 350 e 351" vira uma
@@ -99,7 +162,8 @@ const NORMA_SOLTA = new RegExp(String.raw`(?<![\p{L}\d])${NORMA}`, "iu");
  */
 export function citacaoDaBaseLegal(texto: string): string {
   const limpo = texto.replace(/\s+/g, " ").trim();
-  if (extrairCitacoes(limpo).length) return limpo;
+  // Já no jeito da citação ("art. 5º, LV, da CF") fica como está; a norma antes ou só com a vírgula é reescrita.
+  if (extrairCitacoes(limpo).some((c) => c.tipo !== "dispositivo") || dispositivos(limpo).some((c) => c.comPreposicao)) return limpo;
   const norma = NORMA_SOLTA.exec(limpo);
   if (!norma) return "";
   const resto = `${limpo.slice(0, norma.index)} ${limpo.slice(norma.index + norma[0].length)}`;
@@ -123,15 +187,11 @@ export function extrairCitacoes(texto: string): Citacao[] {
   }
   for (const m of texto.matchAll(TEMA)) {
     const trib = m[2] ? m[2].toUpperCase() : "STF";
-    saida.push({ tipo: "tema", chave: `tema:${trib}:${semPontos(m[1]!)}`, trecho: m[0], inicio: m.index! });
+    // O tema do TST é o do IRR: a chave é a que o radar guarda do BNP ("irr:TST:12").
+    if (trib === "TST") saida.push({ tipo: "irr", chave: `irr:TST:${semPontos(m[1]!)}`, trecho: m[0], inicio: m.index! });
+    else saida.push({ tipo: "tema", chave: `tema:${trib}:${semPontos(m[1]!)}`, trecho: m[0], inicio: m.index! });
   }
-  for (const m of texto.matchAll(DISPOSITIVO)) {
-    const [, art, letra, par, parNome, inc, norma, numero, ano] = m;
-    // Como no LexML: "art927_par1u" (parágrafo único), "art8_par3_inc3" (inciso em arábico).
-    const paragrafo = par ?? (parNome && /nico$/i.test(parNome) ? "1u" : parNome);
-    const dispositivo = `art${semPontos(art!)}${letra ? `-${letra.toUpperCase()}` : ""}${paragrafo ? `_par${paragrafo}` : ""}${inc ? `_inc${arabico(inc)}` : ""}`;
-    saida.push({ tipo: "dispositivo", chave: `dispositivo:${siglaDaNorma(norma!.trim(), numero, ano)}:${dispositivo}`, trecho: m[0], inicio: m.index! });
-  }
+  saida.push(...dispositivos(texto).map(({ comPreposicao: _, ...c }) => c));
   for (const m of texto.matchAll(PRECEDENTE)) {
     const classe = m[1]!.replace(/\s+/g, " ");
     const chave = CONTROLE_CONCENTRADO.has(classe) ? `${classe.toLowerCase()}:STF:${semPontos(m[2]!)}` : `precedente:${classe}:${semPontos(m[2]!)}`;

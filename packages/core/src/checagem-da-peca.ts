@@ -65,7 +65,8 @@ export function marcarLeiSemFonte(texto: string, permitidas: ReadonlySet<string>
   for (const c of extrairCitacoes(texto.replace(MARCAS_DE_REVISAO, (m) => " ".repeat(m.length)))) {
     if (c.tipo !== "dispositivo" || permitidas.has(c.chave)) continue;
     const fim = c.inicio + c.trecho.length;
-    if (SEGUIDA_DA_MARCA.test(texto.slice(fim))) continue;
+    // Na lista ("arts. 186 e 927 do CC") os artigos terminam juntos: uma marca só para o grupo.
+    if (fim <= de || SEGUIDA_DA_MARCA.test(texto.slice(fim))) continue;
     saida += `${texto.slice(de, fim)} [CONFERIR A LEI: ${c.trecho.replace(/\s+/g, " ")}]`;
     de = fim;
   }

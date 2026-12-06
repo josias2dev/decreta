@@ -242,6 +242,18 @@ describe("lei que não veio da base de leis", () => {
     expect(marcarLeiSemFonte(texto, new Set())).toBe(texto);
   });
 
+  test("as outras formas de citar também ganham a marca, e a lista de artigos ganha uma só, depois da norma", () => {
+    expect(marcarLeiSemFonte("Pelo CPC, art. 9.999, e pelo art. 9.998, CPC, decide-se.", new Set())).toBe(
+      "Pelo CPC, art. 9.999 [CONFERIR A LEI: CPC, art. 9.999], e pelo art. 9.998, CPC [CONFERIR A LEI: art. 9.998, CPC], decide-se.",
+    );
+    const lista = "Pelos arts. 186 e 927 do CC, indeniza.";
+    const marcada = "Pelos arts. 186 e 927 do CC [CONFERIR A LEI: arts. 186 e 927 do CC], indeniza.";
+    expect(marcarLeiSemFonte(lista, new Set())).toBe(marcada);
+    expect(marcarLeiSemFonte(lista, new Set(["dispositivo:CC:art186"]))).toBe(marcada);
+    expect(marcarLeiSemFonte(lista, new Set(["dispositivo:CC:art186", "dispositivo:CC:art927"]))).toBe(lista);
+    expect(marcarLeiSemFonte(marcada, new Set())).toBe(marcada);
+  });
+
   test("a súmula e o julgado não são lei: ficam com a conferência deles", () => {
     expect(marcarLeiSemFonte("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.", new Set())).toBe("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.");
   });

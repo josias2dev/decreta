@@ -15,7 +15,7 @@ import { createLogMailer } from "../src/email.ts";
 import { readEnv } from "../src/env.ts";
 import { criarEscritorio } from "../src/escritorio-novo.ts";
 import { createRotas } from "../src/rotas/index.ts";
-import { sincronizarTemasDoStj, verificarCitacoes } from "../src/servicos/acervo.ts";
+import { guardarPrecedente, sincronizarTemasDoStj, verificarCitacoes } from "../src/servicos/acervo.ts";
 
 const CABECALHO =
   "sequencialPrecedente,tipoPrecedente,numeroPrecedente,dataPrimeiraAfetacao,dataJulgamento,dataPublicacaoAcordao,situacao,informacoesComplementares,questaoSubmetidaAJulgamento,teseFirmada,anotacoesNUGEPNAC,delimitacaoJulgado,entendimentoAnterior,referenciaLegislativa,referenciaSumular,sumulaOriginada,audienciaPublica,dataAudienciaPublica,orgaoJulgador,Assuntos,numeroRepercussaoGeralSTF,descricaoRepercussaoGeral";
@@ -192,5 +192,16 @@ describe.skipIf(!hasTestDatabase)("verificar peça", () => {
       ["art. 159 do CC/16", "com_ressalva"],
     ]);
     expect(citacoes[3]!.motivo).toBe("Código Civil de 1916, revogado pelo CC/2002: confira o artigo correspondente no código atual.");
+  });
+
+  test("o tema do TST é o IRR que o radar guarda do BNP: conferido pela chave do acervo", async () => {
+    await guardarPrecedente(t.db, "irr:TST:12", { id: "tst-irr-12", orgao: "TST", tipo: "IRR", numero: 12, situacao: "Mérito julgado", cancelado: false, texto: "A tese do IRR 12.", questao: null, atualizadoEm: "2026-11-01", url: "https://pangeabnp.pdpj.jus.br/pesquisa?orgao=tst&tipo=IRR&nr=12" });
+    const outras = fontes();
+    const citacoes = await verificarCitacoes({ db: t.db, fetch: outras.fetch }, "org-sem-uso", "Conforme o Tema 12 do TST e o Tema 13 do TST.", { soAcervo: true });
+    expect(outras.pedidos).toEqual({ stj: 0, bnp: 0, normas: 0 });
+    expect(citacoes.map((c) => [c.chave, c.selo, c.motivo])).toEqual([
+      ["irr:TST:12", "verificada", "TST, Tema 12: Mérito julgado."],
+      ["irr:TST:13", "nao_verificada", "Não está no acervo guardado. Confira na fonte antes de usar."],
+    ]);
   });
 });
