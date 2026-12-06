@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { horaLocal, diaPorExtenso, diaDoInstante, ehDia, formatarDia, hojeEm } from "@decreta/core";
 import { analises, audiencias, clientes, conversas, documentos, equipe, mensagensIa, pecas, prazos, processos, publicacoes, retornosIa, tarefas, withTenant, type ParteDaMensagem, type Tx } from "@decreta/db";
 import {
+  auditarResposta,
+  AVISO_DA_AUDITORIA,
   briefingDoPrazo,
   conversar,
   conversarComAssistente,
@@ -24,6 +26,7 @@ import {
   AVISO_DO_DOCUMENTO,
   tituloDaConversa,
   tituloProvisorio,
+  type CitacaoConferida,
   type Ia,
   type MensagemDaConversa,
 } from "@decreta/ia";
@@ -661,9 +664,13 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
         }
         // A resposta que foi ao acervo (jurisprudência ou lei) é pesquisa jurídica: o "[n]" do texto remete a uma citação.
         const foiAoAcervo = caminho === "jurisprudencia" || partes.some((x) => x.tipo === "ferramenta" && FERRAMENTAS_DO_ACERVO.includes(x.nome));
+        const conferidas = partes.flatMap((x) => (x.tipo === "ferramenta" && x.nome === "citar" && x.saida && typeof x.saida === "object" ? [x.saida as CitacaoConferida] : []));
+        // A auditoria assistida (fase 4), em todo caminho: as afirmações jurídicas sem citação conferida vão num bloco
+        // fixo, depois da resposta (que já foi transmitida e não é refeita). A resposta que parou ou caiu no meio sai
+        // com o aviso, sem outro passo de IA. Roda junto com a conferência das citações do texto.
+        const auditoria: Promise<string | null> = !escrito.trim() ? Promise.resolve(null) : aviso ? Promise.resolve(AVISO_DA_AUDITORIA) : auditarResposta(ia, { resposta: escrito, citacoes: conferidas }, { signal: c.req.raw.signal });
         // Nenhuma citação sem selo: as que passaram por citar já têm; as escritas direto no texto são conferidas aqui.
         if (escrito.trim()) {
-          const conferidas = partes.flatMap((x) => (x.tipo === "ferramenta" && x.nome === "citar" && x.saida && typeof x.saida === "object" ? [x.saida as { chave?: unknown; n?: unknown }] : []));
           const citadas = new Set(conferidas.map((s) => String(s.chave)));
           const itens = await citacoesDoTexto({ db, log: deps.log }, orgId, escrito, citadas);
           // "[3]" no texto sem uma citação conferida com esse número: também sai com selo, de não verificada.
@@ -678,6 +685,11 @@ export function rotasDaIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
             partes.push({ tipo: "citacoes", itens });
             enviar({ t: "citacoes", itens });
           }
+        }
+        const bloco = await auditoria;
+        if (bloco) {
+          partes.push({ tipo: "texto", texto: bloco });
+          enviar({ t: "texto", v: `\n\n${bloco}` });
         }
         const texto = textoDe();
         // Um "Tentar de novo" desta pergunta começou depois desta resposta: fica só a mais nova.

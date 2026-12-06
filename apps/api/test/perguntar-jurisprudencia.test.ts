@@ -165,7 +165,7 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
       const eventos = await perguntar("Atraso de voo gera dano moral presumido?");
       expect(eventos[0]).toMatchObject({ t: "inicio", conversa: { modo: "jurisprudencia" } });
       // A triagem e depois a Jurisprudência, sem passar pelo Perguntar.
-      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "jurisprudencia"]);
+      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "jurisprudencia", "auditar-resposta"]);
       expect(ia.decididos.at(-1)!.estado).toContain("Atraso de voo gera dano moral presumido?");
       const k = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
       expect(k.conversa.modo).toBe("jurisprudencia");
@@ -181,7 +181,7 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
     try {
       const eventos = await perguntar("Vence algo hoje?");
       expect(eventos[0]).toMatchObject({ t: "inicio", conversa: { modo: "pergunte" } });
-      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "perguntar"]);
+      expect(ia.chamadas.slice(antes).filter((m) => m !== "titulo-conversa")).toEqual(["triagem-perguntar", "perguntar", "auditar-resposta"]);
     } finally {
       ia.decisao = null;
     }
@@ -289,5 +289,66 @@ describe.skipIf(!hasTestDatabase)("Perguntar no modo Jurisprudência: citação 
       ["citacao:2", "[2]", "nao_verificada"],
     ]);
     expect(itens[0]!.motivo).toBe("A resposta remete a [1], mas nenhuma citação com esse número foi conferida. Confira antes de usar.");
+  });
+
+  describe("a auditoria da resposta (fase 4)", () => {
+    const RESPOSTA = "O plano não pode limitar o tempo de internação [1]. O plano também deve cobrir a cirurgia [3]. O consumidor tem direito à inversão do ônus da prova.";
+    const roteiro = () => [
+      { ferramentas: [{ nome: "buscarJurisprudencia", entrada: { busca: "plano de saúde internação" } }] },
+      { ferramentas: [{ nome: "citar", entrada: { chave: "sumula:STJ:302", trecho: "limita no tempo a internação hospitalar do segurado", afirmacao: "O plano não pode limitar o tempo de internação." } }] },
+      RESPOSTA,
+    ];
+
+    test("afirmação sem [n] válido entra no bloco fixo, que chega depois da resposta e fica gravado com ela; o passo recebe só a resposta e as citações", async () => {
+      ia.respostas.perguntar = ia.respostas.jurisprudencia = roteiro();
+      ia.respostas["conferir-citacao"] = { veredito: "sim", justificativa: "Diz isso." };
+      ia.respostas["auditar-resposta"] = {
+        afirmacoes: [
+          { frase: "O plano não pode limitar o tempo de internação [1].", citacoes: [1] },
+          { frase: "O plano também deve cobrir a cirurgia [3].", citacoes: [3] },
+          { frase: "O consumidor tem direito à inversão do ônus da prova.", citacoes: [] },
+        ],
+      };
+      try {
+        const eventos = await perguntar("O plano pode limitar a internação?");
+        const bloco = "**Sem fonte conferida: confira antes de usar**\n- O plano também deve cobrir a cirurgia [3].\n- O consumidor tem direito à inversão do ônus da prova.";
+        const textos = eventos.filter((e) => e.t === "texto").map((e) => e.v as string);
+        expect(textos.at(-1)).toBe(`\n\n${bloco}`);
+        // Depois da resposta inteira e antes do fim.
+        expect(eventos.findIndex((e) => e.t === "texto" && e.v === `\n\n${bloco}`)).toBeLessThan(eventos.findIndex((e) => e.t === "fim"));
+        const k = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
+        expect(k.mensagens[1].texto).toBe(`${RESPOSTA}\n\n${bloco}`);
+        expect(k.mensagens[1].partes.at(-1)).toEqual({ tipo: "texto", texto: bloco });
+        const pedido = JSON.stringify(ia.pedidos["auditar-resposta"]);
+        expect(pedido).toContain("O plano também deve cobrir a cirurgia [3].");
+        expect(pedido).toContain("[1] Súmula 302 do STJ");
+        expect(pedido).not.toContain("O plano pode limitar a internação?");
+      } finally {
+        delete ia.respostas["auditar-resposta"];
+      }
+    });
+
+    test("o passo que falha deixa o aviso, nunca a resposta lisa", async () => {
+      ia.respostas.perguntar = ia.respostas.jurisprudencia = roteiro();
+      ia.respostas["conferir-citacao"] = { veredito: "sim", justificativa: "Diz isso." };
+      ia.respostas["auditar-resposta"] = () => {
+        throw new Error("o gateway caiu");
+      };
+      try {
+        const eventos = await perguntar("E a cirurgia?");
+        const aviso = "[Não deu para conferir as afirmações agora. Confira as afirmações jurídicas antes de usar.]";
+        expect(eventos.filter((e) => e.t === "texto").at(-1)!.v).toBe(`\n\n${aviso}`);
+        const k = (await (await call(`/ia/conversas/${eventos[0]!.conversa.id}`)).json()) as any;
+        expect(k.mensagens[1].texto.endsWith(aviso)).toBe(true);
+      } finally {
+        delete ia.respostas["auditar-resposta"];
+      }
+    });
+
+    test("sem afirmação jurídica, a resposta sai como veio", async () => {
+      ia.respostas.perguntar = ia.respostas.jurisprudencia = ["Nada vence hoje."];
+      const eventos = await perguntar("Vence algo hoje?");
+      expect(eventos.filter((e) => e.t === "texto").map((e) => e.v).join("")).toBe("Nada vence hoje.");
+    });
   });
 });

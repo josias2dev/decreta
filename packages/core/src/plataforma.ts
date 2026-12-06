@@ -638,6 +638,7 @@ export const ROTULO_DO_METODO: Record<string, string> = {
   "papel-do-julgado": "Papel do julgado",
   "campo-texto": "IA nos campos",
   "base-legal": "Base legal",
+  "auditar-resposta": "Auditar a resposta do Perguntar",
 };
 export const rotuloDoMetodo = (m: string) => ROTULO_DO_METODO[m] ?? m;
 

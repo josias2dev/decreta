@@ -57,6 +57,7 @@ export const METODOS = [
   "base-legal",
   "whatsapp",
   "triagem-perguntar",
+  "auditar-resposta",
 ] as const;
 export type MetodoIa = (typeof METODOS)[number];
 
@@ -89,6 +90,7 @@ const ALIAS: Record<MetodoIa, keyof ModelosDoGateway> = {
   whatsapp: "juridico",
   // Não usa alias de texto: vai ao modelo de decisão (`decidir`). Fica aqui porque todo método tem um.
   "triagem-perguntar": "juridico",
+  "auditar-resposta": "juridico",
 };
 
 /**
@@ -99,7 +101,8 @@ const ALIAS: Record<MetodoIa, keyof ModelosDoGateway> = {
  * a leitura em observação de um candidato, como a sugestão de prazo. Na peça: a
  * estratégia e a ligação dos fatos e dos fundamentos leem texto longo como o resumo,
  * o ajuste é redação de peça, e o papel de um julgado na tese é jurisprudência. O texto de um campo
- * lê como o briefing do prazo, e a base legal é jurisprudência.
+ * lê como o briefing do prazo, e a base legal é jurisprudência. A auditoria da resposta do
+ * Perguntar (que afirmação jurídica tem fonte) vai como a jurisprudência, como a conferência de citação.
  */
 const NO_GATEWAY: Partial<Record<MetodoIa, MetodoIa>> = {
   "titulo-conversa": "perguntar",
@@ -115,6 +118,7 @@ const NO_GATEWAY: Partial<Record<MetodoIa, MetodoIa>> = {
   "campo-texto": "briefing-prazo",
   "base-legal": "jurisprudencia",
   whatsapp: "perguntar",
+  "auditar-resposta": "jurisprudencia",
 };
 
 /** O teto do dia não passa em segundos: a AI SDK não deve pedir de novo (a pessoa esperava o aviso uns 2 s a mais). */
@@ -214,6 +218,7 @@ const ESFORCO: Record<MetodoIa, Esforco> = {
   "base-legal": "medium",
   whatsapp: "medium",
   "triagem-perguntar": "low",
+  "auditar-resposta": "low",
 };
 
 /**

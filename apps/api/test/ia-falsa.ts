@@ -39,7 +39,8 @@ export function iaFalsa(): IaFalsa {
         doGenerate: async (opcoes) => {
           chamadas.push(metodo);
           const sistema = JSON.stringify(opcoes.prompt.filter((m) => m.role === "system"));
-          const preparada = respostas[metodo];
+          // A auditoria da resposta do Perguntar roda em toda resposta: sem nada preparado, não acha afirmação jurídica (as respostas dos outros testes saem como vieram).
+          const preparada = respostas[metodo] ?? (metodo === "auditar-resposta" ? { afirmacoes: [] } : undefined);
           // Uma função responde conforme o pedido (cada citação conferida tem a sua resposta).
           const r = sistema.includes("título") ? falsa.titulo : typeof preparada === "function" ? preparada(JSON.stringify(opcoes.prompt)) : preparada;
           if (!sistema.includes("título")) pedidos[metodo] = opcoes.prompt;

@@ -94,6 +94,19 @@ describe.skipIf(!hasTestDatabase)("cliente sem IA: nada dos casos dele vai a um 
     expect(ia.decididos).toEqual([]);
   });
 
+  test("o Perguntar num processo do cliente que recusou a IA não passa por nenhum passo de IA, nem pela auditoria da resposta", async () => {
+    ia.chamadas.length = 0;
+    ia.respostas.perguntar = ia.respostas.jurisprudencia = ["O prazo para apelar é de 15 dias."];
+    ia.respostas["auditar-resposta"] = { afirmacoes: [{ frase: "O prazo para apelar é de 15 dias.", citacoes: [] }] };
+    try {
+      await recusada(call("/ia/perguntar", { method: "POST", json: { texto: "Qual o prazo para apelar neste caso?", processoId } }));
+      expect(ia.chamadas).toEqual([]);
+      expect(ia.pedidos["auditar-resposta"]).toBeUndefined();
+    } finally {
+      delete ia.respostas["auditar-resposta"];
+    }
+  });
+
   test("a publicação do processo não vai à IA, nem pela tela nem pela rotina de fundo", async () => {
     const [pub] = await t.owner<{ id: string }[]>`select id from publicacoes where processo_id = ${processoId} limit 1`;
     ia.chamadas.length = 0;

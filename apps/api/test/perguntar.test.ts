@@ -14,7 +14,7 @@ import { criarDemonstracao } from "../src/demonstracao.ts";
 import { createLogMailer } from "../src/email.ts";
 import { readEnv } from "../src/env.ts";
 import { createRotas } from "../src/rotas/index.ts";
-import { PASSOS, type Ia } from "@decreta/ia";
+import { AVISO_DA_AUDITORIA, PASSOS, type Ia } from "@decreta/ia";
 import { MockLanguageModelV4 } from "ai/test";
 import { iaFalsa } from "./ia-falsa.ts";
 
@@ -318,7 +318,8 @@ describe.skipIf(!hasTestDatabase)("Perguntar: conversas com a IA e os dados do e
     expect(depois.some((e) => e.t === "titulo")).toBe(false);
     let m = await ultimaDa(inicio.conversa.id);
     expect(m.id).toBe(inicio.resposta.id);
-    expect(m.texto).toBe(`Até domingo vencem 6 prazos.\n\n${PAROU}`);
+    // O texto que chegou não passou pela auditoria (fase 4): sai com o aviso, sem outro passo de IA.
+    expect(m.texto).toBe(`Até domingo vencem 6 prazos.\n\n${PAROU}\n\n${AVISO_DA_AUDITORIA}`);
 
     // Sem texto nenhum: fica só o aviso, nunca uma resposta vazia.
     parar = new AbortController();
@@ -568,6 +569,8 @@ describe.skipIf(!hasTestDatabase)("Perguntar: conversas com a IA e os dados do e
             }),
           }),
           doGenerate: async (o) => {
+            // A auditoria da resposta (fase 4) também chama o modelo; só o nome conta aqui.
+            if (JSON.stringify(o.prompt).includes("Você audita")) return { content: [{ type: "text", text: JSON.stringify({ afirmacoes: [] }) }], finishReason: { unified: "stop", raw: "stop" }, usage: uso, warnings: [] };
             titulos.push(fechou ? "depois" : "durante");
             const resposta = /Resposta: ([\s\S]*)"/.exec(JSON.stringify(o.prompt))?.[1] ?? "";
             titulos.push(String(resposta.length < longa.length));

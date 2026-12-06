@@ -91,10 +91,11 @@ describe.skipIf(!hasTestDatabase)("limites da IA", () => {
   test("cada mensagem e cada chamada da IA ficam anotadas, só com números", async () => {
     expect((await perguntar(ana)).status).toBe(200);
     const linhas = await t.owner`select metodo, origem, mensagem, tokens_entrada, tokens_saida, custo_usd::float8 as custo, estimado, user_id from uso_ia where organization_id = ${mendesId} order by mensagem desc, em`;
-    // A mensagem (antes de a IA responder), a resposta e o título da conversa.
+    // A mensagem (antes de a IA responder), a resposta, a auditoria da resposta e o título da conversa.
     expect(linhas.map((l) => [l.metodo, l.mensagem, l.custo])).toEqual([
       ["perguntar", true, 0],
       ["perguntar", false, POR_CHAMADA],
+      ["auditar-resposta", false, POR_CHAMADA],
       ["titulo-conversa", false, POR_CHAMADA],
     ]);
     expect(linhas.every((l) => l.origem === "tela" && l.user_id && l.estimado === (l.mensagem ? false : true))).toBe(true);
@@ -178,15 +179,16 @@ describe.skipIf(!hasTestDatabase)("limites da IA", () => {
 
   test("teto do site: soma o gasto de todos os escritórios", async () => {
     relogio("2026-11-03T10:00:00-03:00");
-    limites.tetoSiteUsd = 3 * POR_CHAMADA;
+    // Cada pergunta gasta três chamadas: a resposta, a auditoria e o título.
+    limites.tetoSiteUsd = 4 * POR_CHAMADA;
     expect((await perguntar(beatriz)).status).toBe(200);
     expect((await perguntar(ana)).status).toBe(200);
     expect(await perguntar(ana)).toEqual(barrado(AVISOS.site));
     expect(await perguntar(rafael)).toEqual(barrado(AVISOS.site));
     // Pelo RLS cada escritório só vê o seu gasto; o do site vem da soma.
     const uso = await usoDoDia(t.db, { organizationId: mendesId, userId: null });
-    expect(uso.gastoEscritorioUsd).toBeCloseTo(2 * POR_CHAMADA, 9);
-    expect(uso.gastoSiteUsd).toBeCloseTo(4 * POR_CHAMADA, 9);
+    expect(uso.gastoEscritorioUsd).toBeCloseTo(3 * POR_CHAMADA, 9);
+    expect(uso.gastoSiteUsd).toBeCloseTo(6 * POR_CHAMADA, 9);
     zerar();
   });
 
@@ -212,15 +214,15 @@ describe.skipIf(!hasTestDatabase)("limites da IA", () => {
   test("quanto resta: o gasto do dia aparece e avisa perto do teto", async () => {
     relogio("2026-11-07T10:00:00-03:00");
     const uso = async (cookie: string) => (await (await call("/ia/uso", {}, cookie)).json()) as { mensagens: { restam: number; limite: number } | null; gasto: number | null; aviso: string | null };
-    // Cada pergunta numa conversa nova: a resposta e o título.
-    limites.tetoPessoaUsd = 10 * POR_CHAMADA;
+    // Cada pergunta numa conversa nova: a resposta, a auditoria da resposta e o título.
+    limites.tetoPessoaUsd = 14 * POR_CHAMADA;
     for (let i = 0; i < 3; i++) await perguntar(ana);
     const antes = await uso(ana);
-    expect(antes.gasto).toBeCloseTo(0.6, 6);
+    expect(antes.gasto).toBeCloseTo(9 / 14, 6);
     expect(antes.aviso).toBeNull();
     await perguntar(ana);
     const perto = await uso(ana);
-    expect(perto.gasto).toBeCloseTo(0.8, 6);
+    expect(perto.gasto).toBeCloseTo(12 / 14, 6);
     expect(perto.aviso).toBe(AVISOS.pertoDoTeto);
     zerar();
   });
