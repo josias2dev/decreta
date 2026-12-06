@@ -254,6 +254,40 @@ describe("lei que não veio da base de leis", () => {
     expect(marcarLeiSemFonte(marcada, new Set())).toBe(marcada);
   });
 
+  test("o intervalo ganha uma marca para o grupo, inclusive quando só o artigo intermediário está sem fonte", () => {
+    const trecho = "arts. 186 a 188 do CC";
+    const texto = `Pelos ${trecho}, indeniza.`;
+    const marcado = `Pelos ${trecho} [CONFERIR A LEI: ${trecho}], indeniza.`;
+    expect(marcarLeiSemFonte(texto, new Set())).toBe(marcado);
+    expect(marcarLeiSemFonte(texto, new Set(["dispositivo:CC:art186", "dispositivo:CC:art188"]))).toBe(marcado);
+    expect(marcarLeiSemFonte(texto, new Set(["dispositivo:CC:art186", "dispositivo:CC:art187", "dispositivo:CC:art188"]))).toBe(texto);
+    expect(marcarLeiSemFonte(marcado, new Set())).toBe(marcado);
+    expect(checarPeca(marcado).filter((p) => p.tipo === "lei_sem_fonte")).toHaveLength(1);
+  });
+
+  test("a norma antes da lista ganha uma marca só, depois do último artigo", () => {
+    for (const [trecho, chaves] of [
+      ["CC, arts. 186 e 927", ["dispositivo:CC:art186", "dispositivo:CC:art927"]],
+      ["CPC, arts. 9º, 10 e 11", ["dispositivo:CPC:art9", "dispositivo:CPC:art10", "dispositivo:CPC:art11"]],
+    ] as const) {
+      const texto = `Pelo ${trecho}, decide-se.`;
+      const marcado = `Pelo ${trecho} [CONFERIR A LEI: ${trecho}], decide-se.`;
+      expect(marcarLeiSemFonte(texto, new Set())).toBe(marcado);
+      expect(marcarLeiSemFonte(texto, new Set(chaves.slice(0, -1)))).toBe(marcado);
+      expect(marcarLeiSemFonte(texto, new Set(chaves))).toBe(texto);
+      expect(marcarLeiSemFonte(marcado, new Set())).toBe(marcado);
+    }
+  });
+
+  test("a lista com 'ambos do' recebe uma marca só depois da norma", () => {
+    const texto = "Pelos arts. 186 e 927, ambos do CC, indeniza.";
+    const marcado = "Pelos arts. 186 e 927, ambos do CC [CONFERIR A LEI: arts. 186 e 927, ambos do CC], indeniza.";
+    expect(marcarLeiSemFonte(texto, new Set())).toBe(marcado);
+    expect(marcarLeiSemFonte(texto, new Set(["dispositivo:CC:art186"]))).toBe(marcado);
+    expect(marcarLeiSemFonte(texto, new Set(["dispositivo:CC:art186", "dispositivo:CC:art927"]))).toBe(texto);
+    expect(marcarLeiSemFonte(marcado, new Set())).toBe(marcado);
+  });
+
   test("a súmula e o julgado não são lei: ficam com a conferência deles", () => {
     expect(marcarLeiSemFonte("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.", new Set())).toBe("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.");
   });

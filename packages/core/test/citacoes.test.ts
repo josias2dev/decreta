@@ -174,6 +174,65 @@ describe("citações na peça", () => {
     ]);
   });
 
+  test("intervalos numéricos expandem até vinte artigos, com o trecho e a posição do grupo", () => {
+    const trecho = "arts. 186 a 188 do CC";
+    expect(extrairCitacoes(`Pelos ${trecho}, indeniza.`)).toEqual([186, 187, 188].map((art) => ({
+      tipo: "dispositivo", chave: `dispositivo:CC:art${art}`, trecho, inicio: 6,
+    })));
+    expect(chaves("arts. 1 a 20 do CC")).toEqual(Array.from({ length: 20 }, (_, i) => `dispositivo:CC:art${i + 1}`));
+    expect(chaves("arts. 1.003 a 1.005 e 1.007 do CPC")).toEqual([
+      "dispositivo:CPC:art1003", "dispositivo:CPC:art1004", "dispositivo:CPC:art1005", "dispositivo:CPC:art1007",
+    ]);
+  });
+
+  test("intervalos acima do teto, invertidos ou com letra preservam só os extremos", () => {
+    for (const [trecho, ids] of [
+      ["arts. 1 a 21 do CC", ["art1", "art21"]],
+      ["arts. 188 a 186 do CC", ["art188", "art186"]],
+      ["arts. 73-A a 73-H do CC", ["art73-A", "art73-H"]],
+      ["arts. 73 a 75-A do CC", ["art73", "art75-A"]],
+      ["arts. 73-A a 75 do CC", ["art73-A", "art75"]],
+    ] as const) {
+      expect(extrairCitacoes(`Pelos ${trecho}, decide-se.`)).toEqual(ids.map((id) => ({
+        tipo: "dispositivo", chave: `dispositivo:CC:${id}`, trecho, inicio: 6,
+      })));
+    }
+  });
+
+  test("o 'a' só liga números de artigo, e intervalo sem norma não é citação", () => {
+    for (const texto of ["art.", "arts. 186 a 188", "arts. 186 a seguir do CC", "arts. a 188 do CC"]) {
+      expect(chaves(texto)).toEqual([]);
+    }
+  });
+
+  test("a norma antes da lista vale para todos os artigos, com o trecho e a posição do grupo", () => {
+    for (const [trecho, ids, norma] of [
+      ["CC, arts. 186 e 927", ["art186", "art927"], "CC"],
+      ["CPC, arts. 9º, 10 e 11", ["art9", "art10", "art11"], "CPC"],
+      ["CPC, arts. 1.003 a 1.005", ["art1003", "art1004", "art1005"], "CPC"],
+      ["Lei nº 8.078/1990, artigos 14, 18 e 20", ["art14", "art18", "art20"], "LEI-8078-1990"],
+      ["CLT, arts. 897-A e 899", ["art897-A", "art899"], "CLT"],
+    ] as const) {
+      expect(extrairCitacoes(`Pelo ${trecho}, decide-se.`)).toEqual(ids.map((id) => ({
+        tipo: "dispositivo", chave: `dispositivo:${norma}:${id}`, trecho, inicio: 5,
+      })));
+    }
+    expect(chaves("constituição, arts. 9 e 10; contrato, arts. 5 e 6")).toEqual([]);
+    expect(chaves("CC, arts. 186 e 927; CPC, arts. 9º, 10 e 11; art. 5º da CF")).toEqual([
+      "dispositivo:CC:art186", "dispositivo:CC:art927", "dispositivo:CPC:art9", "dispositivo:CPC:art10", "dispositivo:CPC:art11", "dispositivo:CF:art5",
+    ]);
+  });
+
+  test("'ambos do' liga a norma à lista inteira", () => {
+    const trecho = "arts. 186 e 927, ambos do CC";
+    expect(extrairCitacoes(`Pelos ${trecho}, indeniza.`)).toEqual([186, 927].map((art) => ({
+      tipo: "dispositivo", chave: `dispositivo:CC:art${art}`, trecho, inicio: 6,
+    })));
+    expect(chaves("artigos 186 e 927, ambos do Código Civil")).toEqual(["dispositivo:CC:art186", "dispositivo:CC:art927"]);
+    expect(chaves("arts. 5º e 6º, ambos da CF")).toEqual(["dispositivo:CF:art5", "dispositivo:CF:art6"]);
+    expect(chaves("arts. 186 e 927, ambos aplicáveis ao dano; art. 5º")).toEqual([]);
+  });
+
   test("artigos seguidos de normas diferentes não se misturam", () => {
     expect(chaves("Pelo art. 5º da CF, art. 6º do CDC, e pelo art. 186 do CC, art. 927 do CPC.")).toEqual([
       "dispositivo:CF:art5",

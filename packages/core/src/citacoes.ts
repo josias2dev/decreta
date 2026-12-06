@@ -82,13 +82,16 @@ const NORMA_E_DISPOSITIVO = new RegExp(String.raw`(?<![\p{L}\d])${NORMA}\s{0,3},
 
 /** Um número da lista de artigos: "186", "1.025-A". */
 const NUMERO_DA_LISTA = String.raw`(\d[\d.]*)\s{0,3}(?:º|°|o\b)?(?:-([A-Z]))?`;
-/** Mais de um artigo de uma vez: "arts. 186 e 927 do CC", "artigos 14, 18 e 20 do CDC". */
+const LISTA_DE_ARTIGOS = String.raw`\bart(?:igo)?s?\.?\s{0,3}((?:\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)(?:\s{0,3}(?:,\s{0,3}(?:e\s{1,3})?|[ea]\s{1,3})\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)+)`;
+/** Mais de um artigo de uma vez: "arts. 186 e 927 do CC", "arts. 186 a 188 do CC". */
 const DISPOSITIVOS = new RegExp(
-  String.raw`\bart(?:igo)?s?\.?\s{0,3}((?:\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)(?:\s{0,3}(?:,\s{0,3}(?:e\s{1,3})?|e\s{1,3})\d[\d.]*\s{0,3}(?:º|°|o\b)?(?:-[A-Z])?)+)` +
-    String.raw`\s{0,3},?\s{0,3}d[oa]\s{1,3}${NORMA}`,
+  LISTA_DE_ARTIGOS + String.raw`\s{0,3},?\s{0,3}(?:ambos\s{1,3})?d[oa]\s{1,3}${NORMA}`,
   "giu",
 );
+/** A norma antes da lista: "CC, arts. 186 e 927", "CPC, arts. 9º, 10 e 11". */
+const NORMA_E_DISPOSITIVOS = new RegExp(String.raw`(?<![\p{L}\d])${NORMA}\s{0,3},\s{0,3}${LISTA_DE_ARTIGOS}`, "giu");
 const UM_DA_LISTA = new RegExp(NUMERO_DA_LISTA, "giu");
+const MAX_ARTIGOS_POR_INTERVALO = 20;
 
 const ROMANOS: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 };
 const arabico = (romano: string) =>
@@ -113,6 +116,24 @@ function idDoDispositivo(art: string, letra?: string, par?: string, parNome?: st
   return `art${semPontos(art)}${letra ? `-${letra.toUpperCase()}` : ""}${paragrafo ? `_par${paragrafo}` : ""}${inc ? `_inc${arabico(inc)}` : ""}`;
 }
 
+/** Expande só intervalos numéricos crescentes dentro do teto; os demais mantêm os extremos. */
+function idsDaLista(lista: string): string[] {
+  const ids: string[] = [];
+  let anterior: RegExpMatchArray | undefined;
+  for (const n of lista.matchAll(UM_DA_LISTA)) {
+    if (anterior && !anterior[2] && !n[2] && lista.slice(anterior.index! + anterior[0].length, n.index).trim().toLowerCase() === "a") {
+      const de = Number(semPontos(anterior[1]!));
+      const ate = Number(semPontos(n[1]!));
+      if (ate > de && ate - de + 1 <= MAX_ARTIGOS_POR_INTERVALO) {
+        for (let passo = 1; passo < ate - de; passo++) ids.push(idDoDispositivo(String(de + passo)));
+      }
+    }
+    ids.push(idDoDispositivo(n[1]!, n[2]));
+    anterior = n;
+  }
+  return ids;
+}
+
 /** Na norma antes do artigo, nada depois do inciso o confirma: só em maiúsculas, ou com "inc.". "CPC, art. 300, civil" não tem inciso "civil". */
 const ehInciso = (inc: string | undefined, prefixo: string | undefined) => !!inc && (!!prefixo || inc === inc.toUpperCase());
 
@@ -121,9 +142,9 @@ const comMaiuscula = (norma: string) => /^\p{Lu}/u.test(norma);
 type DispositivoAchado =Citacao & { comPreposicao: boolean };
 
 /**
- * Os artigos de lei, em três leituras, nesta ordem: o artigo e a norma ("art. 14 do CDC",
+ * Os artigos de lei, nesta ordem: o artigo e a norma ("art. 14 do CDC",
  * "art. 477, § 1º, CPC"), a lista de artigos ("arts. 186 e 927 do CC") e a norma antes
- * ("CPC, art. 1.003"). O que uma leitura achou sai do texto da seguinte: em "art. 5º da CF,
+ * ("CC, arts. 186 e 927", "CPC, art. 1.003"). O que uma leitura achou sai do texto da seguinte: em "art. 5º da CF,
  * art. 6º do CDC", a CF não é a norma do art. 6º. Na lista, cada artigo é uma citação com o
  * mesmo trecho, o grupo inteiro: a marca da lei vai depois da norma, nunca entre os artigos.
  */
@@ -144,8 +165,17 @@ function dispositivos(texto: string): DispositivoAchado[] {
   for (const m of [...resto.matchAll(DISPOSITIVOS)]) {
     const [, lista, norma, numero, ano] = m;
     const trecho = texto.slice(m.index!, m.index! + m[0].length);
-    for (const n of lista!.matchAll(UM_DA_LISTA)) {
-      saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, idDoDispositivo(n[1]!, n[2])), trecho, inicio: m.index!, comPreposicao: true });
+    for (const id of idsDaLista(lista!)) {
+      saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, id), trecho, inicio: m.index!, comPreposicao: true });
+    }
+    tirar(m, trecho);
+  }
+  for (const m of [...resto.matchAll(NORMA_E_DISPOSITIVOS)]) {
+    const [, norma, numero, ano, lista] = m;
+    if (!comMaiuscula(norma!)) continue;
+    const trecho = texto.slice(m.index!, m.index! + m[0].trimEnd().length);
+    for (const id of idsDaLista(lista!)) {
+      saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, id), trecho, inicio: m.index!, comPreposicao: false });
     }
     tirar(m, trecho);
   }
