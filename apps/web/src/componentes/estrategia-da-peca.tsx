@@ -95,7 +95,13 @@ export function EstrategiaDaPecaEditor({ estrategia: e, partes, aoMudar }: { est
                 <ControlesDaLinha nome={nome} i={i} total={e.teses.length} aoMover={(para) => mudar({ teses: mover(e.teses, i, para) })} aoRemover={() => mudar({ teses: e.teses.filter((_, j) => j !== i) })} />
               </div>
               <div className="dc-campo">
-                <textarea aria-label={`Fundamento da tese ${i + 1}`} rows={2} value={t.fundamento} onChange={(ev) => mudar({ teses: trocar(e.teses, i, { fundamento: ev.target.value }) })} placeholder="Por que ela vale neste caso" />
+                <textarea
+                  aria-label={`Questão jurídica da tese ${i + 1}`}
+                  rows={2}
+                  value={t.fundamento}
+                  onChange={(ev) => mudar({ teses: trocar(e.teses, i, { fundamento: ev.target.value }) })}
+                  placeholder="A questão jurídica em palavras, sem número de artigo (ex.: responsabilidade do fornecedor por defeito do serviço)"
+                />
               </div>
               {t.evidencias.length > 0 && (
                 <ul className="dc-estrategia__evidencias" aria-label={`Evidências de ${nome}`}>
