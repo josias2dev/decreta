@@ -192,7 +192,8 @@ test.describe("no computador", () => {
     expect(api.mudancas(`/pecas/${ids.pecaConferida}`)).toEqual([]);
 
     await previa.getByRole("button", { name: "Aplicar" }).click();
-    await expect.poll(() => api.mudancas(`/pecas/${ids.pecaConferida}`)[0]?.corpo).toEqual({ texto: ajuste.texto });
+    // `ajuste: true` faz a API conferir de novo as citações do texto aplicado; a edição à mão não manda.
+    await expect.poll(() => api.mudancas(`/pecas/${ids.pecaConferida}`)[0]?.corpo).toEqual({ texto: ajuste.texto, ajuste: true });
     await expect(previa).toHaveCount(0);
   });
 
