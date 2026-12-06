@@ -1,0 +1,59 @@
+[
+  {
+    "cautelar": "NAO",
+    "decisao": "MERITO",
+    "id": "stf-adi-4277",
+    "linkDecisao": "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=AC&docID=628635",
+    "nr": "4277",
+    "orgao": "STF",
+    "textoAtoImpugnado": "LEG-FED CF ANO-1937 ART-00124 CF-1937 CONSTITUIÇÃO FEDERAL LEG-FED CF ANO-1946 ART-00163 CF-1946 CONSTITUIÇÃO FEDERAL LEG-FED CF ANO-1967 ART-00167 ART-00175 REDAÇÃO DADA PELA EMC-1/1969 CF-1967 CONSTITUIÇÃO FEDERAL LEG-FED EMC-000001 ANO-1969 EMENDA CONSTITUCIONAL LEG-FED EMC-000009 ANO-1977 EMENDA CONSTITUCIONAL LEG-FED CF ANO-1988 ART-00001 INC-00002 INC-00003 INC-00004 INC-00005 INC-00010 […]",
+    "textoDecisao": "Chamadas, para julgamento em conjunto, a Ação Direta de Inconstitucionalidade 4.277 e a Argüição de Descumprimento de Preceito Fundamental 132, após o voto do Senhor Ministro Ayres Britto (Relator), que julgava parcialmente prejudicada a ADPF, recebendo o pedido residual como ação direta de inconstitucionalidade, e procedentes ambas as ações, foi o julgamento suspenso. Impedido o Senhor Ministro […]",
+    "textoEmenta": "1. ARGUIÇÃO DE DESCUMPRIMENTO DE PRECEITO FUNDAMENTAL (ADPF). PERDA PARCIAL DE OBJETO. RECEBIMENTO, NA PARTE REMANESCENTE, COMO AÇÃO DIRETA DE INCONSTITUCIONALIDADE. UNIÃO HOMOAFETIVA E SEU RECONHECIMENTO COMO INSTITUTO JURÍDICO. CONVERGÊNCIA DE OBJETOS ENTRE AÇÕES DE NATUREZA ABSTRATA. JULGAMENTO CONJUNTO. Encampação dos fundamentos da ADPF nº 132-RJ pela ADI nº 4.277-DF, com a finalidade de […]",
+    "tipo": "ADI",
+    "ultimaAtualizacao": "05/05/2011"
+  },
+  {
+    "cautelar": "SIM",
+    "decisao": "MEDIDA_CAUTELAR",
+    "id": "stf-adpf-33",
+    "linkDecisao": "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=AC&docID=348434",
+    "nr": "33",
+    "orgao": "STF",
+    "textoAtoImpugnado": "LEG-FED CF ANO-1891 ART-00083 CF-1891 CONSTITUIÇÃO FEDERAL LEG-FED CF ANO-1934 ART-00187 CF-1934 CONSTITUIÇÃO FEDERAL LEG-FED CF ANO-1937 ART-00183 CF-1937 CONSTITUIÇÃO FEDERAL LEG-FED CF ANO-1988 ART-00001 ART-00005 ART-00007 INC-00004 ART-00018 ART-00029 ART-00034 INC-00007 ART-00034 PAR-00004 INC-00001 ART-00060 PAR-00004 INC-00001 ART-00102 INC-00003 LET-A LET-B LET-C CF-1988 CONSTITUIÇÃO […]",
+    "textoDecisao": "Após os votos do Senhor Ministro Gilmar Mendes, Relator, da Senhora Ministra Ellen Gracie e do Senhor Ministro Nelson Jobim, referendando o despacho monocrático de concessão de liminar, pediu vista o Senhor Ministro Maurício Corrêa. Ausentes, justificadamente, os Senhores Ministros Marco Aurélio, Presidente, e Moreira Alves. Presidência do Senhor Ministro Ilmar Galvão, Vice-Presidente. Plenário, […]",
+    "textoEmenta": "Argüição de Descumprimento de Preceito Fundamental - ADPF. Medida Cautelar. 2. Ato regulamentar. Autarquia estadual. Instituto de Desenvolvimento Econômico-Social do Pará - IDESP. Remuneração de pessoal. Vinculação do quadro de salários ao salário mínimo. 3. Norma não recepcionada pela Constituição de 1988. Afronta ao princípio federativo e ao direito social fundamental ao salário mínimo digno […]",
+    "tipo": "ADPF",
+    "ultimaAtualizacao": "29/10/2004"
+  },
+  {
+    "cautelar": "NAO",
+    "decisao": "MERITO",
+    "id": "stf-adi-7949",
+    "linkDecisao": "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=TP&docID=801119352",
+    "nr": "7949",
+    "orgao": "STF",
+    "tese": "A ausência de impugnação da integralidade do complexo normativo que disciplina a matéria ocasiona o não conhecimento da ação direta de inconstitucionalidade, em vista da ausência do interesse de agir, da perspectiva da utilidade do provimento jurisdicional postulado.",
+    "textoDecisao": "O Tribunal, por maioria, não conheceu da ação direta de inconstitucionalidade, em razão da ausência de impugnação da integralidade do complexo normativo pertinente, e fixou a seguinte tese de julgamento: “A ausência de impugnação da integralidade do complexo normativo que disciplina a matéria ocasiona o não conhecimento da ação direta de inconstitucionalidade, em vista da ausência do interesse de […]",
+    "textoEmenta": "EMENTA Direito administrativo e previdenciário. Ação direta de inconstitucionalidade. Artigos 42, § 1º-A; 60, § 11-A; e 101, § 6º, da Lei nº 8.213/91, com as redações conferidas pelas Leis nº 14.724/23 e nº 15.265/25. Possibilidade de exame médico-pericial previdenciário mediante telemedicina ou análise documental. Pedido de interpretação conforme para afastar a qualificação de exame […]",
+    "tipo": "ADI",
+    "ultimaAtualizacao": "08/09/2026"
+  },
+  {
+    "id": "trt04-oj-10",
+    "nr": 10,
+    "orgao": "TRT04",
+    "situacao": "Vigente",
+    "tese": "FGTS. CRITÉRIO DE ATUALIZAÇÃO. Quando o comando sentencial é de depósito em conta vinculada dos valores do FGTS incidentes sobre as verbas da condenação, a sua correção deve observar o índice próprio do órgão gestor do FGTS, a Caixa Econômica Federal.",
+    "tipo": "OJ",
+    "ultimaAtualizacao": "13/09/2023"
+  },
+  {
+    "id": "trf03-sum-5",
+    "nr": 5,
+    "orgao": "TRF03",
+    "situacao": "Vigente",
+    "tese": "O preceito contido na artigo 201, parágrafo 5º, da Constituição da República consubstancia norma de eficácia imediata, independendo sua aplicabilidade da edição de lei regulamentadora ou instituidora da fonte de custeio.",
+    "tipo": "SUM",
+    "ultimaAtualizacao": "02/05/1994"
+  }
+]

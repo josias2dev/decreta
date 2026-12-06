@@ -82,9 +82,20 @@ describe("citações na peça", () => {
       "precedente:AgInt no AREsp:1234567",
       "precedente:AgRg no REsp:1111111",
       "precedente:RE:574706",
-      "precedente:ADI:3159",
+      "adi:STF:3159",
       "precedente:HC:126292",
     ]);
+  });
+
+  test("controle concentrado do STF com a chave do acervo (a do BNP), e o recurso interno segue como acórdão", () => {
+    const texto = "Nos termos da ADI 4.277/DF, da ADC nº 43, da ADO 26 e da ADPF 132; o AgRg no RE 1.234 não.";
+    expect(chaves(texto)).toEqual(["adi:STF:4277", "adc:STF:43", "ado:STF:26", "adpf:STF:132", "precedente:AgRg no RE:1234"]);
+    expect(extrairCitacoes(texto).map((c) => c.tipo)).toEqual(["precedente", "precedente", "precedente", "precedente", "precedente"]);
+  });
+
+  test("OJ de tribunal regional pela sigla do tribunal", () => {
+    const texto = "Aplica-se a OJ 10 do TRT12, a Orientação Jurisprudencial nº 3 do TJSC e a OJ 7/TRT-12; a OJ 394 da SBDI-1 segue do TST.";
+    expect(chaves(texto)).toEqual(["oj:TRT12:10", "oj:TJSC:3", "oj:TRT12:7", "oj:SBDI-1:394"]);
   });
 
   test("número CNJ só com o dígito verificador certo, e OJ da SBDI do TST", () => {

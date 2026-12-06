@@ -19,6 +19,13 @@ const SUMULA_61 = { alertaSituacao: "cancelado", id: "stj-sum-61", nr: 61, orgao
 /** Na súmula vinculante, o enunciado vem em "questao" e a tese, "não informado". */
 const SV_13 = { id: "stf-sv-13", nr: 13, orgao: "STF", questao: "A nomeação de cônjuge, companheiro ou parente […] viola a Constituição Federal.   ", situacao: "APROVADO", tese: "não informado", tipo: "SV", ultimaAtualizacao: "22/05/2025" };
 
+type Bruto = Record<string, unknown>;
+/**
+ * Respostas reais de 06/12/2026, encurtadas: ADI 4277 (mérito), ADPF 33 (medida cautelar),
+ * ADI 7949 (mérito com tese), OJ 10 do TRT04 e Súmula 5 do TRF3.
+ */
+const ESPECIES_NOVAS: Bruto[] = await Bun.file(new URL("./fixtures/bnp-especies.json", import.meta.url)).json();
+
 const pagina = (resultados: unknown[], total: number) => ({ aggsEspecies: [], aggsOrgaos: [], posicao_inicial: 1, posicao_final: resultados.length, resultados, total });
 
 function fetchFalso(respostas: unknown[]) {
@@ -76,6 +83,46 @@ describe("precedentes no BNP (Pangea, CNJ)", () => {
     const { f } = fetchFalso([pagina([IRDR_37], 1)]);
     const [p] = await listarNoBnp({ orgao: "TJSC", tipo: "IRDR" }, { fetch: f });
     expect(p).toMatchObject({ situacao: "Admitido", questao: "Definir a possibilidade de utilização da CNIB como instrumento de busca de patrimônio.", url: "https://pangeabnp.pdpj.jus.br/pesquisa?orgao=tjsc&tipo=IRDR&nr=37" });
+  });
+
+  test("controle concentrado do STF: sem tese nem situação, o texto é a ementa e a situação diz que decisão o BNP guarda", async () => {
+    const [adi4277, adpf33, adi7949] = ESPECIES_NOVAS as [Bruto, Bruto, Bruto];
+    const { f, corpos } = fetchFalso([pagina([adi4277, adpf33, adi7949, { ...adi4277, id: "stf-adi-9", nr: "9", decisao: "QUESTAO_DE_ORDEM" }], 4)]);
+    const lista = await listarNoBnp({ orgao: "STF", tipo: "ADI" }, { fetch: f });
+    expect(corpos.map((c) => (c as { filtro: { orgaos: string[]; tipos: string[] } }).filtro)).toMatchObject([{ orgaos: ["STF"], tipos: ["ADI"] }]);
+    expect(lista[0]).toEqual({
+      id: "stf-adi-4277",
+      orgao: "STF",
+      tipo: "ADI",
+      numero: 4277,
+      situacao: "Decisão de mérito",
+      cancelado: false,
+      texto: adi4277.textoEmenta as string,
+      questao: null,
+      atualizadoEm: "2011-05-05",
+      url: "https://pangeabnp.pdpj.jus.br/pesquisa?orgao=stf&tipo=ADI&nr=4277",
+    });
+    expect(lista.map((p) => [p.id, p.situacao])).toEqual([
+      ["stf-adi-4277", "Decisão de mérito"],
+      ["stf-adpf-33", "Decisão em medida cautelar"],
+      ["stf-adi-7949", "Decisão de mérito"],
+      // Decisão que o BNP ainda não usou: não vira mérito por engano.
+      ["stf-adi-9", "Outra decisão"],
+    ]);
+    // Com tese fixada, a tese vale mais que a ementa.
+    expect(lista[2]!.texto).toBe(adi7949.tese as string);
+  });
+
+  test("súmulas e OJs dos tribunais regionais vêm no mesmo formato das súmulas do STJ", async () => {
+    // O BNP ainda não tem súmula nem OJ do TRT12, do TJSC e do TRF4 (06/12/2026): o formato é o do TRT04 e do TRF3.
+    const [, , , ojTrt04, sumTrf03] = ESPECIES_NOVAS as Bruto[];
+    const ojTrt12 = { ...ojTrt04, id: "trt12-oj-10", orgao: "TRT12" };
+    const sumTrf04 = { ...sumTrf03, id: "trf04-sum-5", orgao: "TRF04" };
+    const { f } = fetchFalso([pagina([ojTrt12], 1), pagina([sumTrf04], 1)]);
+    expect(await listarNoBnp({ orgao: "TRT12", tipo: "OJ" }, { fetch: f })).toEqual([
+      expect.objectContaining({ id: "trt12-oj-10", orgao: "TRT12", tipo: "OJ", numero: 10, situacao: "Vigente", cancelado: false, texto: ojTrt04!.tese, url: "https://pangeabnp.pdpj.jus.br/pesquisa?orgao=trt12&tipo=OJ&nr=10" }),
+    ]);
+    expect(await listarNoBnp({ orgao: "TRF04", tipo: "SUM" }, { fetch: f })).toEqual([expect.objectContaining({ id: "trf04-sum-5", tipo: "SUM", numero: 5, situacao: "Vigente" })]);
   });
 
   test("BNP fora do ar ou fora do formato: erro, para a sincronização manter a última versão", async () => {

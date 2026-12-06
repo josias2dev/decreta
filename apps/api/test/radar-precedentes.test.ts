@@ -94,7 +94,10 @@ describe.skipIf(!hasTestDatabase)("radar de precedentes", () => {
     expect(await sincronizarPrecedentesDoBnp({ db: t.db, fetch: f.fetch, dormir: sem })).toEqual({ precedentes: 2, novidades: 0 });
     // Todas as espécies que o plano pede, de cada órgão.
     expect(f.pedidos.toSorted()).toEqual(
-      ["STF/RG", "STF/SV", "STF/SUM", "STJ/SUM", "STJ/IAC", "STJ/SIRDR", "TST/IRR", "TST/IAC", "TJSC/IRDR", "TJSC/IAC", "TRT12/IRDR", "TRT12/IAC", "TRF04/IRDR", "TRF04/IAC"].toSorted(),
+      [
+        ...["STF/RG", "STF/SV", "STF/SUM", "STF/ADI", "STF/ADC", "STF/ADO", "STF/ADPF", "STJ/SUM", "STJ/IAC", "STJ/SIRDR", "TST/IRR", "TST/IAC"],
+        ...["TJSC/IRDR", "TJSC/IAC", "TJSC/SUM", "TJSC/OJ", "TRT12/IRDR", "TRT12/IAC", "TRT12/SUM", "TRT12/OJ", "TRF04/IRDR", "TRF04/IAC", "TRF04/SUM"],
+      ].toSorted(),
     );
     const guardados = await t.owner`select chave, situacao, questao, texto from acervo_documentos order by chave`;
     expect(guardados.map((d) => [d.chave, d.situacao])).toEqual([
@@ -160,5 +163,15 @@ describe.skipIf(!hasTestDatabase)("radar de precedentes", () => {
     expect((await json(call(`/radar?processo=${processo.horas}`))).itens).toEqual([]);
     const auditoria = await t.owner`select acao from auditoria where acao = 'radar.descartado'`;
     expect(auditoria).toHaveLength(1);
+  });
+
+  test("a ADI nova alcança os processos de qualquer tribunal, como o STF", async () => {
+    const desde = new Date();
+    const ADI = { cautelar: "NAO", decisao: "MERITO", id: "stf-adi-7001", nr: "7001", orgao: "STF", tipo: "ADI", textoEmenta: "AÇÃO DIRETA DE INCONSTITUCIONALIDADE. Indisponibilidade de bens decretada sem processo.", ultimaAtualizacao: "01/12/2026" };
+    expect(await sincronizarPrecedentesDoBnp({ db: t.db, fetch: bnp({ "STF/ADI": [ADI] }).fetch, dormir: sem })).toEqual({ precedentes: 1, novidades: 1 });
+    // O processo do TRT12 e o do TJSC, deste e do outro escritório; o arquivado, não.
+    expect(await cruzarRadar({ db: t.db }, desde)).toEqual({ avisos: 3 });
+    const { itens } = await json(call(`/radar?processo=${processo.foraDoAlcance}`));
+    expect(itens).toEqual([expect.objectContaining({ chave: "adi:STF:7001", rotulo: "ADI 7001 do STF", situacao: "Decisão de mérito" })]);
   });
 });

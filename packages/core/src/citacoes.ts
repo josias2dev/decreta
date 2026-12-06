@@ -37,8 +37,11 @@ const PRECEDENTE =
 
 const CNJ = /\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b/gu;
 
-/** "OJ 394 da SBDI-1", "Orientação Jurisprudencial nº 142 da SDI-2" (TST). */
-const OJ = /\b(?:OJ|orienta[çc][ãa]o\s+jurisprudencial)\s+(?:n[º°o]?\.?\s{0,3})?(\d+)\s+da\s+S(?:B)?DI-?([12])\b/giu;
+/** O controle concentrado do STF: a chave é a do acervo ("adi:STF:4277"), como o BNP guarda. */
+const CONTROLE_CONCENTRADO = new Set(["ADI", "ADC", "ADO", "ADPF"]);
+
+/** "OJ 394 da SBDI-1", "Orientação Jurisprudencial nº 142 da SDI-2" (TST); "OJ 10 do TRT12", "OJ 3 do TJSC" (tribunais regionais). */
+const OJ = /\b(?:OJ|orienta[çc][ãa]o\s+jurisprudencial)\s+(?:n[º°o]?\.?\s{0,3})?(\d+)(?:\s+da\s+S(?:B)?DI-?([12])\b|\s{0,3}(?:d[oa]\s{1,3}|\/\s{0,3})(TJ[A-Z]{2,3}|TRT-?\d{1,2}|TRF-?\d)\b)/giu;
 
 /**
  * O nome ou a sigla da norma, e a sigla na chave. Os códigos revogados citados pelo ano antigo
@@ -131,7 +134,8 @@ export function extrairCitacoes(texto: string): Citacao[] {
   }
   for (const m of texto.matchAll(PRECEDENTE)) {
     const classe = m[1]!.replace(/\s+/g, " ");
-    saida.push({ tipo: "precedente", chave: `precedente:${classe}:${semPontos(m[2]!)}`, trecho: m[0], inicio: m.index! });
+    const chave = CONTROLE_CONCENTRADO.has(classe) ? `${classe.toLowerCase()}:STF:${semPontos(m[2]!)}` : `precedente:${classe}:${semPontos(m[2]!)}`;
+    saida.push({ tipo: "precedente", chave, trecho: m[0], inicio: m.index! });
   }
   for (const m of texto.matchAll(CNJ)) {
     // Dígito verificador errado é número digitado errado: não há processo a conferir.
@@ -139,7 +143,8 @@ export function extrairCitacoes(texto: string): Citacao[] {
     if (cnj) saida.push({ tipo: "processo", chave: `processo:${cnj.digitos}`, trecho: m[0], inicio: m.index! });
   }
   for (const m of texto.matchAll(OJ)) {
-    saida.push({ tipo: "oj", chave: `oj:SBDI-${m[2]}:${Number(m[1])}`, trecho: m[0], inicio: m.index! });
+    const orgao = m[2] ? `SBDI-${m[2]}` : tribunal(m[3]!);
+    saida.push({ tipo: "oj", chave: `oj:${orgao}:${Number(m[1])}`, trecho: m[0], inicio: m.index! });
   }
   return saida.sort((a, b) => a.inicio - b.inicio);
 }

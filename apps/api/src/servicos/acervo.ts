@@ -118,15 +118,23 @@ function noBnp(c: Citacao): { orgao: string; tipo: string; numero: number; rotul
   if (tipo === "sumula_vinculante") return { orgao, tipo: "SV", numero: Number(numero), rotulo: "Súmula Vinculante" };
   if (tipo === "sumula" && tribunal !== "TST") return { orgao, tipo: "SUM", numero: Number(numero), rotulo: "Súmula" };
   if (tipo === "tema" && tribunal === "STF") return { orgao, tipo: "RG", numero: Number(numero), rotulo: "Tema" };
+  if (CONTROLE_CONCENTRADO.test(c.chave)) return { orgao, tipo: tipo.toUpperCase(), numero: Number(numero), rotulo: tipo.toUpperCase() };
+  // As OJs do TST ("oj:SBDI-1:394") não estão no BNP; as dos tribunais regionais, sim.
+  if (tipo === "oj" && !tribunal.startsWith("SBDI")) return { orgao, tipo: "OJ", numero: Number(numero), rotulo: "OJ" };
   return null;
 }
+
+/** ADI, ADC, ADO e ADPF do STF: "adi:STF:4277". */
+const CONTROLE_CONCENTRADO = /^(adi|adc|ado|adpf):/;
 
 /** Situações do tema do STJ sem tese firmada ou com tese mudada. */
 const TEMA_SEM_TESE = /^(afetado|em julgamento|sem processo vinculado)/i;
 
-export function seloDoDocumento(rotulo: string, d: Pick<typeof acervoDocumentos.$inferSelect, "situacao" | "cancelado">): Pick<CitacaoVerificada, "selo" | "motivo"> {
+export function seloDoDocumento(rotulo: string, d: Pick<typeof acervoDocumentos.$inferSelect, "chave" | "situacao" | "cancelado">): Pick<CitacaoVerificada, "selo" | "motivo"> {
   const base = `${rotulo}: ${d.situacao}.`;
   if (d.cancelado) return { selo: "com_ressalva", motivo: `${base} Não use como precedente sem conferir.` };
+  // No controle concentrado, só a decisão de mérito é verificada: o BNP pode guardar só a cautelar ou um recurso.
+  if (CONTROLE_CONCENTRADO.test(d.chave) && d.situacao !== "Decisão de mérito") return { selo: "com_ressalva", motivo: `${base} O BNP guarda esta decisão, não a de mérito; confira o andamento no STF.` };
   if (/^revisad/i.test(d.situacao)) return { selo: "com_ressalva", motivo: `${base} A tese mudou; confira a atual.` };
   if (TEMA_SEM_TESE.test(d.situacao)) return { selo: "com_ressalva", motivo: `${base} Ainda sem tese firmada.` };
   return { selo: "verificada", motivo: base };
@@ -238,10 +246,11 @@ async function dispositivo(ctx: Contexto, c: Citacao): Promise<Omit<CitacaoVerif
 
 async function conferir(ctx: Contexto, c: Citacao): Promise<Omit<CitacaoVerificada, "chave" | "trecho" | "inicio">> {
   const tribunal = c.chave.split(":")[1];
-  if (c.tipo === "oj" || ((c.tipo === "sumula" || c.tipo === "tema") && tribunal === "TST")) {
+  if ((c.tipo === "oj" && tribunal?.startsWith("SBDI")) || ((c.tipo === "sumula" || c.tipo === "tema") && tribunal === "TST")) {
     return { selo: "nao_verificada", motivo: `As súmulas e OJs do TST ainda não estão no acervo. ${CONFIRA}`, texto: null, fonte: null };
   }
-  if (c.tipo === "precedente") return { selo: "nao_verificada", motivo: `Acórdãos ainda não estão no acervo. ${CONFIRA}`, texto: null, fonte: null };
+  // O controle concentrado do STF ("adi:STF:4277") está no BNP; os outros acórdãos, não.
+  if (c.tipo === "precedente" && !CONTROLE_CONCENTRADO.test(c.chave)) return { selo: "nao_verificada", motivo: `Acórdãos ainda não estão no acervo. ${CONFIRA}`, texto: null, fonte: null };
   if (c.tipo === "processo") return { selo: "nao_verificada", motivo: `Processos citados pelo número ainda não são conferidos. ${CONFIRA}`, texto: null, fonte: null };
   if (c.tipo === "dispositivo") return dispositivo(ctx, c);
   return documento(ctx, c);

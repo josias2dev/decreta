@@ -1,7 +1,7 @@
 /**
  * Radar de precedentes × carteira (Fase 5.4). Duas vezes por mês o BNP é
  * sincronizado inteiro nas espécies que vinculam (repercussão geral,
- * vinculantes, súmulas, IRR, IRDR, IAC); o que mudou vira "novidade". O radar
+ * vinculantes, súmulas, OJs, controle concentrado, IRR, IRDR, IAC); o que mudou vira "novidade". O radar
  * liga cada novidade aos processos do escritório que ela pode afetar: mesmo
  * alcance de tribunal e o assunto do processo dentro da questão julgada.
  *
@@ -22,17 +22,23 @@ export interface DepsDoRadar {
   dormir?: (ms: number) => Promise<void>;
 }
 
-/** O que o plano pede do BNP. Os repetitivos do STJ vêm pelo Temas.csv, toda semana. */
+/**
+ * O que o plano pede do BNP. Os repetitivos do STJ vêm pelo Temas.csv, toda semana. O "RR" do
+ * TST fica de fora: em 06/12/2026 eram dois itens, os mesmos números (8 e 18) do IRR. As
+ * súmulas e OJs do TJSC e do TRT12 e as súmulas do TRF4 estavam vazias no BNP em 06/12/2026;
+ * custam um pedido cada e entram quando o BNP as carregar.
+ */
 const ESPECIES = [
-  ...["RG", "SV", "SUM"].map((tipo) => ({ orgao: "STF", tipo })),
+  ...["RG", "SV", "SUM", "ADI", "ADC", "ADO", "ADPF"].map((tipo) => ({ orgao: "STF", tipo })),
   ...["SUM", "IAC", "SIRDR"].map((tipo) => ({ orgao: "STJ", tipo })),
   ...["IRR", "IAC"].map((tipo) => ({ orgao: "TST", tipo })),
-  ...["TJSC", "TRT12", "TRF04"].flatMap((orgao) => ["IRDR", "IAC"].map((tipo) => ({ orgao, tipo }))),
+  ...["TJSC", "TRT12"].flatMap((orgao) => ["IRDR", "IAC", "SUM", "OJ"].map((tipo) => ({ orgao, tipo }))),
+  ...["IRDR", "IAC", "SUM"].map((tipo) => ({ orgao: "TRF04", tipo })),
 ];
 
 const PAUSA_MS = 1000;
 
-/** A chave da citação: a mesma que o "Verificar peça" usa ("sumula:STJ:297", "tema:STF:69", "irdr:TJSC:37"). */
+/** A chave da citação: a mesma que o "Verificar peça" usa ("sumula:STJ:297", "tema:STF:69", "irdr:TJSC:37", "adi:STF:4277", "oj:TRT12:10"). */
 function chaveDoPrecedente(p: Pick<PrecedenteDoBnp, "orgao" | "tipo" | "numero">): string {
   // O BNP escreve o TRF com dois dígitos ("TRF04"); o Decreta, como o CNJ, "TRF4".
   const orgao = p.orgao.replace(/^TRF0(\d)$/, "TRF$1");

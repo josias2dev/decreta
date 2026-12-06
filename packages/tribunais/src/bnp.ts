@@ -53,8 +53,22 @@ export interface OpcoesBnp {
 const texto = z.preprocess((v) => (v == null ? undefined : String(v)), z.string().optional());
 
 const itemSchema = z
-  .object({ id: z.string(), nr: z.coerce.number(), orgao: z.string(), tipo: z.string(), situacao: texto, alertaSituacao: texto, tese: texto, questao: texto, ultimaAtualizacao: texto })
+  .object({ id: z.string(), nr: z.coerce.number(), orgao: z.string(), tipo: z.string(), situacao: texto, alertaSituacao: texto, tese: texto, questao: texto, textoEmenta: texto, decisao: texto, ultimaAtualizacao: texto })
   .loose();
+
+/**
+ * O controle concentrado do STF (ADI, ADC, ADO, ADPF) não tem situação: tem a espécie da
+ * decisão que o BNP guarda, que nem sempre é a última (a ADPF 33 aparece pela cautelar).
+ * Decisão que o BNP ainda não usou não vira mérito por engano.
+ */
+const DECISOES: Record<string, string> = {
+  MERITO: "Decisão de mérito",
+  MEDIDA_CAUTELAR: "Decisão em medida cautelar",
+  REFERENDO: "Referendo de medida cautelar",
+  AGRAVO_REGIMENTAL: "Decisão em agravo regimental",
+  EMBARGOS_DE_DECLARACAO: "Decisão em embargos de declaração",
+};
+const situacaoDaDecisao = (decisao?: string) => (decisao ? (DECISOES[decisao] ?? "Outra decisão") : "");
 
 const paginaSchema = z.object({ total: z.number(), resultados: z.array(z.unknown()) }).loose();
 
@@ -79,7 +93,8 @@ const dia = (ddmmaaaa?: string) => /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmaaaa ?
 function precedente(bruto: unknown): PrecedenteDoBnp {
   const p = itemSchema.safeParse(bruto);
   if (!p.success) throw new ErroBnp("O BNP respondeu num formato desconhecido");
-  const { id, nr, orgao, tipo, situacao = "", alertaSituacao, tese, questao, ultimaAtualizacao } = p.data;
+  const { id, nr, orgao, tipo, alertaSituacao, tese, questao, textoEmenta, decisao, ultimaAtualizacao } = p.data;
+  const situacao = p.data.situacao ?? situacaoDaDecisao(decisao);
   return {
     id,
     orgao,
@@ -87,7 +102,8 @@ function precedente(bruto: unknown): PrecedenteDoBnp {
     numero: nr,
     situacao,
     cancelado: alertaSituacao === "cancelado" || /^cancelad/i.test(situacao),
-    texto: textoDoPrecedente(tese, questao),
+    // No controle concentrado, sem tese fixada, o texto é a ementa.
+    texto: textoDoPrecedente(tese, questao ?? textoEmenta),
     questao: questao ? semHtml(questao) || null : null,
     atualizadoEm: dia(ultimaAtualizacao),
     url: `${BNP_URL}/pesquisa?orgao=${orgao.toLowerCase()}&tipo=${encodeURIComponent(tipo)}&nr=${nr}`,
