@@ -633,6 +633,7 @@ export const ROTULO_DO_METODO: Record<string, string> = {
   "observar-prazo": "Observação da IA",
   "estrategia-peca": "Estratégia da peça",
   "ligar-fatos": "Ligar os fatos",
+  "ligar-fundamentos": "Auditar os fundamentos",
   "ajustar-peca": "Ajustar peça",
   "papel-do-julgado": "Papel do julgado",
   "campo-texto": "IA nos campos",

@@ -41,6 +41,7 @@ export const ROTULO: Record<string, string> = {
   "peca.baixada": "Baixou uma peça em DOCX",
   "peca.fatos_conferidos": "Conferiu os fatos de uma peça nos autos",
   "peca.julgado_inserido": "Escolheu um julgado do acervo para a peça",
+  "peca.citacao_confirmada": "Confirmou uma citação não verificada da peça",
   "processo.criado": "Cadastrou um processo",
   "cliente.criado": "Cadastrou um cliente",
   "cliente.apagado": "Apagou um cliente",

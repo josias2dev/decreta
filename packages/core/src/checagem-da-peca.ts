@@ -10,7 +10,7 @@
 import { extrairCitacoes } from "./citacoes.ts";
 import { AVISO_DE_QUEDA, blocosComPosicao, ehCampoEmBranco, ETIQUETA_INTERNA } from "./peca.ts";
 
-export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao" | "artigo_nao_verificado" | "lei_sem_fonte";
+export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao" | "artigo_nao_verificado" | "lei_sem_fonte" | "fundamento_sem_fonte";
 
 /** Uma citação como a verificação da peça deixou: a chave, o selo e o porquê. */
 export interface CitacaoComSelo {
@@ -52,7 +52,9 @@ export function semMarcasDaLei(texto: string): string {
 }
 
 /** As marcas de revisão: a citação de dentro de uma delas já está apontada, e marca dentro de marca quebraria as duas. */
-const MARCAS_DE_REVISAO = /\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI)[^\]\n]*\]/g;
+const MARCAS_DE_REVISAO = /\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI|CONFERIR O FUNDAMENTO)[^\]\n]*\]/g;
+/** A marca que a auditoria assistida dos fundamentos põe depois da afirmação jurídica sem lei nem julgado que a sustente. */
+const MARCA_DO_FUNDAMENTO = /\[CONFERIR O FUNDAMENTO\s*:?\s*([^\]\n]*)\]/g;
 
 /**
  * Cada artigo de lei citado fora de `permitidas` (a lei recuperada, os autos, as
@@ -203,6 +205,10 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
     const falta = m[1]!.trim();
     achados.push({ tipo: "lei_sem_fonte", trecho: m[0], inicio: m.index!, mensagem: falta ? `Lei a conferir: ${falta}. Não veio da base de leis do Decreta.` : "Lei a conferir: não veio da base de leis do Decreta." });
   }
+  for (const m of texto.matchAll(MARCA_DO_FUNDAMENTO)) {
+    const falta = m[1]!.trim();
+    achados.push({ tipo: "fundamento_sem_fonte", trecho: m[0], inicio: m.index!, mensagem: falta ? `Fundamento a conferir: ${falta}. Nenhuma lei ou julgado da base sustenta esta afirmação.` : "Fundamento a conferir: nenhuma lei ou julgado da base sustenta esta afirmação." });
+  }
   // Daqui em diante, a citação de dentro da marca não conta de novo.
   const semMarcas = semMarcasDaLei(texto);
 
@@ -216,7 +222,7 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
   for (const re of MARCAS_INTERNAS) for (const m of texto.matchAll(re)) achados.push({ tipo: "marca_interna", trecho: m[0], inicio: m.index!, mensagem: "Marca interna no texto. Apague antes de protocolar." });
 
   for (const m of texto.matchAll(/\[([^\]\n]{0,300})\]/g)) {
-    if (/^(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI)/.test(m[1]!)) continue;
+    if (/^(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI|CONFERIR O FUNDAMENTO)/.test(m[1]!)) continue;
     if (ehCampoEmBranco(m[1]!)) achados.push({ tipo: "colchete", trecho: m[0], inicio: m.index!, mensagem: `Campo sem preencher: ${m[0]}.` });
   }
 

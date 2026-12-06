@@ -287,6 +287,15 @@ describe("lei que não veio da base de leis", () => {
     expect(marcado.slice(ponto!.inicio, ponto!.fim)).toBe("[CONFERIR A LEI: art. 9.999 do CPC]");
   });
 
+  test("a marca da auditoria dos fundamentos é pendência, não vira campo sem preencher, e o artigo dentro dela não ganha outra marca", () => {
+    const texto = "O fornecedor responde sem culpa. [CONFERIR O FUNDAMENTO: responsabilidade sem culpa do fornecedor] Requer a procedência.";
+    const pontos = checarPeca(texto).filter((p) => p.tipo === "fundamento_sem_fonte" || p.tipo === "colchete");
+    expect(pontos.map((p) => [p.tipo, p.mensagem])).toEqual([["fundamento_sem_fonte", "Fundamento a conferir: responsabilidade sem culpa do fornecedor. Nenhuma lei ou julgado da base sustenta esta afirmação."]]);
+    expect(texto.slice(pontos[0]!.inicio, pontos[0]!.fim)).toBe("[CONFERIR O FUNDAMENTO: responsabilidade sem culpa do fornecedor]");
+    const comArtigo = "Responde. [CONFERIR O FUNDAMENTO: o que diz o art. 9.999 do CPC]";
+    expect(marcarLeiSemFonte(comArtigo, new Set())).toBe(comArtigo);
+  });
+
   test("a marca que a IA escreveu, sem número, também é pendência", () => {
     expect(checarPeca("A ré responde pelo defeito [CONFERIR A LEI: responsabilidade do fornecedor].").map((p) => [p.tipo, p.mensagem])).toEqual([
       ["lei_sem_fonte", "Lei a conferir: responsabilidade do fornecedor. Não veio da base de leis do Decreta."],
