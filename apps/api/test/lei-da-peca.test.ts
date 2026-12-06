@@ -91,13 +91,15 @@ describe.skipIf(!hasTestDatabase)("a peça pesquisa a lei antes de escrever", ()
       capitulos: [],
       perguntas: [],
     };
-    await gerar("# Contestação", { instrucoes: "Defeito na prestação dos serviços: o fornecedor responde pela reparação dos danos.", estrategia });
+    await gerar("# Contestação", { instrucoes: "Defeito na prestação dos serviços: o fornecedor responde pela reparação dos danos. Ver o art. 999 do CPC.", estrategia });
     const pedido = pedidoDaPeca();
     expect(pedido).toContain("## Lei recuperada");
     expect(pedido).toContain("art. 14 do CDC: O fornecedor de serviços responde");
     expect(pedido).toContain("art. 1.003, § 6º, do CPC: O recorrente comprovará");
     // O artigo do catálogo (contestação: CPC, art. 337) vem pela chave, com o texto.
     expect(pedido).toContain("art. 337 do CPC: Incumbe ao réu");
+    // O revogado não entra na lista, mesmo citado nas instruções.
+    expect(pedido).not.toContain("art. 999 do CPC: (Revogado)");
     expect(idasAFonte).toEqual([]);
   });
 

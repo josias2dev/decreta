@@ -337,7 +337,7 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     // A Receita é consultada fora da transação: pode levar alguns segundos.
     const qualificacao = await qualificacaoDasPartes({ fetch: deps.captura.fetch, log: deps.log }, preparado.qualificar, c.get("demonstracao"));
     // Antes de escrever, a lei: o servidor busca na base de leis, e a IA cita só o que veio.
-    const leis = await leiParaPeca(db, { tipo, instrucoes: b.instrucoes, estrategia: b.estrategia ?? null, modelos: preparado.pedido.modelos }, deps.log);
+    const leis = await leiParaPeca(db, { tipo, instrucoes: b.instrucoes, estrategia: b.estrategia ?? null, modelos: preparado.pedido.modelos, fundamentoDoPrazo: preparado.pedido.prazo?.fundamento }, deps.log);
     await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.gerada", detalhes: { pecaId: preparado.pecaId, tipo: tipo.id }, ip: ip(c) }, deps.log);
     return transmitirPeca(c, deps, ia, preparado.pecaId, { ...preparado.pedido, qualificacao, estrategia: b.estrategia ?? null, leis });
   });

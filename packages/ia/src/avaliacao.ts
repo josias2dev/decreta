@@ -18,7 +18,7 @@ import { escreverNoCampo, sugerirBaseLegal, type CandidatoABaseLegal, type Pedid
 import { textoDoProcesso, type ContextoDoProcesso } from "./contexto.ts";
 import type { Ia } from "./gateway.ts";
 import { ligarFatosDaPeca } from "./peca-que-prova.ts";
-import { citacoesDoCatalogo, gerarPeca, tipoDePeca } from "./pecas.ts";
+import { citacoesDoCatalogo, comOArtigo, gerarPeca, tipoDePeca } from "./pecas.ts";
 
 export interface CasoDePrazo {
   id: string;
@@ -258,7 +258,7 @@ export async function avaliarPeca(ia: Ia, caso: CasoDePeca): Promise<ResultadoDo
   ];
   // Artigo de lei de memória: só vale o que está nos autos, nas instruções ou no catálogo da peça. O que a conferência já apontou não conta duas vezes.
   const material = `${textoDoProcesso(caso.autos)}\n${caso.instrucoes}`;
-  const fora = citacoesForaDoMaterial(texto, material, citacoesDoCatalogo(tipo.estrutura)).filter((t) => !conferencia.some((p) => p.includes(t)));
+  const fora = citacoesForaDoMaterial(texto, material, citacoesDoCatalogo(tipo.estrutura).flatMap(comOArtigo)).filter((t) => !conferencia.some((p) => p.includes(t)));
   const problemas = [...conferencia, ...fora];
   const normal = semAcento(texto);
   const faltou = caso.rubrica.filter((x) => !new RegExp(x.padrao).test(normal));

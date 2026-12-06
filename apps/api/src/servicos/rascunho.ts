@@ -56,7 +56,7 @@ export async function rascunhoDoPrazo(deps: DepsDoRascunho, organizationId: stri
   const qualificacao = await qualificacaoDasPartes({ log: deps.log }, qualificar, false);
 
   // Antes de escrever, a lei: a busca na base de leis é local.
-  const leis = await leiParaPeca(db, { tipo, instrucoes: "", modelos: montado.pedido.modelos }, deps.log);
+  const leis = await leiParaPeca(db, { tipo, instrucoes: prazo.tipo, modelos: montado.pedido.modelos, fundamentoDoPrazo: montado.pedido.prazo?.fundamento }, deps.log);
   const pedido = { ...montado.pedido, qualificacao, leis };
   const chamadas: ChamadaDaIa[] = [];
   const escrito = await colherChamadas(chamadas, () => gerarPeca(deps.ia!, pedido).text);

@@ -5,7 +5,7 @@
  * marca [CONFERIR A LEI: ...] por código. Tudo local: nenhuma fonte externa é
  * chamada daqui, nem na demonstração.
  */
-import { extrairCitacoes, type EstrategiaDaPeca } from "@decreta/core";
+import { citacaoDaBaseLegal, extrairCitacoes, type EstrategiaDaPeca } from "@decreta/core";
 import type { Database } from "@decreta/db";
 import { citacoesDoCatalogo, type LeiParaIa, type ModeloParaIa, type TipoDePeca } from "@decreta/ia";
 import { buscarNasLeis, dispositivoPelaChave, type DispositivoDaLei } from "./leis.ts";
@@ -23,7 +23,7 @@ const chavesDeLei = (texto: string | null | undefined) => (texto ? extrairCitaco
 
 /**
  * Os dispositivos da base de leis para a peça, nesta ordem: os artigos do catálogo,
- * os citados nas instruções e na estratégia (pela chave, se existem e estão em
+ * a base legal do prazo, os citados nas instruções e na estratégia (pela chave, se existem e estão em
  * vigor), os achados por texto em cada tese e no tipo com as instruções, e por
  * fim os citados nos modelos do escritório. Revogado não entra. A estratégia e os
  * modelos só trazem o que a base confirma: o número escrito lá não vira fonte.
@@ -31,7 +31,7 @@ const chavesDeLei = (texto: string | null | undefined) => (texto ? extrairCitaco
  */
 export async function leiParaPeca(
   db: Database,
-  a: { tipo: TipoDePeca; instrucoes: string; estrategia?: EstrategiaDaPeca | null; modelos?: readonly ModeloParaIa[] },
+  a: { tipo: TipoDePeca; instrucoes: string; estrategia?: EstrategiaDaPeca | null; modelos?: readonly ModeloParaIa[]; /** A base legal do prazo que a peça cumpre ("CPC, art. 1.009"). */ fundamentoDoPrazo?: string | null },
   log?: Log,
 ): Promise<LeiParaIa[]> {
   try {
@@ -51,6 +51,7 @@ export async function leiParaPeca(
     };
     const achados: (DispositivoDaLei | null)[] = await pelaChave([
       ...doCatalogo,
+      ...chavesDeLei(a.fundamentoDoPrazo && citacaoDaBaseLegal(a.fundamentoDoPrazo)),
       ...chavesDeLei(a.instrucoes),
       ...(e?.perguntas ?? []).flatMap((q) => chavesDeLei(q.resposta)),
       ...(e?.teses ?? []).flatMap((t) => chavesDeLei(`${t.titulo}\n${t.fundamento}`)),

@@ -98,15 +98,15 @@ describe("que artigos o pedido trazia", () => {
       expect([chave, permitidas.has(chave)]).toEqual([chave, true]);
   });
 
-  test("o que a IA escreveu antes (a tese da estratégia, o briefing) e os modelos não contam como fonte", () => {
+  test("o que a IA escreveu antes (a tese da estratégia, o briefing, a base legal que ela sugeriu ao prazo) e os modelos não contam como fonte", () => {
     const permitidas = leiPermitidaNoPedido({
       ...PEDIDO,
       leis: [],
-      prazo: { tipo: "Contestação", fim: "23/11/2026", fundamento: null, briefing: "Base no art. 1.234 do CC." },
+      prazo: { tipo: "Contestação", fim: "23/11/2026", fundamento: "CPC, art. 336", fundamentoDaIa: true, briefing: "Base no art. 1.234 do CC." },
       modelos: [{ titulo: "Modelo", tese: null, texto: "Conforme o art. 999 do CPC." }],
       estrategia: { teoria: "", teses: [{ id: "t1", titulo: "Tese", fundamento: "art. 777 do CC", evidencias: [], falta: null }], provas: [], capitulos: [], perguntas: [] },
     });
-    for (const chave of ["dispositivo:CC:art1234", "dispositivo:CPC:art999", "dispositivo:CC:art777", "dispositivo:CDC:art14"]) expect([chave, permitidas.has(chave)]).toEqual([chave, false]);
+    for (const chave of ["dispositivo:CC:art1234", "dispositivo:CPC:art336", "dispositivo:CPC:art999", "dispositivo:CC:art777", "dispositivo:CDC:art14"]) expect([chave, permitidas.has(chave)]).toEqual([chave, false]);
   });
 
   test("os artigos fixos do catálogo são estes: artigo novo no catálogo precisa ser conferido na base de leis antes de entrar aqui", () => {

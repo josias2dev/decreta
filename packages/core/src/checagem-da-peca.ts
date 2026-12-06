@@ -51,15 +51,18 @@ export function semMarcasDaLei(texto: string): string {
   return texto.replace(MARCA_DA_LEI, (m) => " ".repeat(m.length));
 }
 
+/** As marcas de revisão: a citação de dentro de uma delas já está apontada, e marca dentro de marca quebraria as duas. */
+const MARCAS_DE_REVISAO = /\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI)[^\]\n]*\]/g;
+
 /**
  * Cada artigo de lei citado fora de `permitidas` (a lei recuperada, os autos, as
  * instruções) ganha, logo depois da citação, `[CONFERIR A LEI: <o trecho citado>]`.
- * O que já tem a marca, ou está dentro de uma, fica como está.
+ * O que já tem a marca, ou está dentro de uma marca de revisão, fica como está.
  */
 export function marcarLeiSemFonte(texto: string, permitidas: ReadonlySet<string>): string {
   let saida = "";
   let de = 0;
-  for (const c of extrairCitacoes(semMarcasDaLei(texto))) {
+  for (const c of extrairCitacoes(texto.replace(MARCAS_DE_REVISAO, (m) => " ".repeat(m.length)))) {
     if (c.tipo !== "dispositivo" || permitidas.has(c.chave)) continue;
     const fim = c.inicio + c.trecho.length;
     if (SEGUIDA_DA_MARCA.test(texto.slice(fim))) continue;

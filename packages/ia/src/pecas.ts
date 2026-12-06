@@ -80,7 +80,7 @@ export interface PedidoDePeca {
   tipo: TipoDePeca;
   instrucoes: string;
   /** Prazo que a peça cumpre e o briefing dele, se houver. A tempestividade sai da conta do prazo, nunca da IA. */
-  prazo?: { tipo: string; fim: string; fundamento: string | null; briefing?: string; tempestividade?: string | null };
+  prazo?: { tipo: string; fim: string; fundamento: string | null; briefing?: string; tempestividade?: string | null; /** A base legal do prazo veio da sugestão da IA: não vale como fonte. */ fundamentoDaIa?: boolean };
   contextoDoProcesso: string;
   escritorio: { nome: string; advogado: string; oab: string | null; cidade: string | null };
   /** Peças que o escritório escolheu como modelo, as mais parecidas com esta. */
@@ -132,7 +132,7 @@ export function citacoesDoCatalogo(estrutura: string): string[] {
 }
 
 /** "dispositivo:CDC:art6_inc8" vale também como "art. 6º do CDC": quem cita o inciso cita o artigo. */
-function comOArtigo(chave: string): string[] {
+export function comOArtigo(chave: string): string[] {
   const [prefixo, sigla, dispositivo = ""] = chave.split(":");
   const partes = dispositivo.split("_");
   return partes.map((_, i) => `${prefixo}:${sigla}:${partes.slice(0, i + 1).join("_")}`);
@@ -142,7 +142,7 @@ function comOArtigo(chave: string): string[] {
  * Os artigos que o pedido trazia, pela chave: a lei recuperada (e o artigo de cada
  * inciso dela), a estrutura do catálogo, os autos, as instruções, as respostas da
  * pessoa e o que o sistema escreveu (tempestividade, base legal do prazo, cálculos).
- * O que a IA escreveu antes (teses da estratégia, briefing) e os modelos não
+ * O que a IA escreveu antes (teses da estratégia, briefing, base legal do prazo que ela sugeriu) e os modelos não
  * contam: um artigo de memória não vira fonte por ter passado por eles.
  */
 export function leiPermitidaNoPedido(pedido: Omit<PedidoDePeca, "escritorio">): Set<string> {
@@ -150,7 +150,7 @@ export function leiPermitidaNoPedido(pedido: Omit<PedidoDePeca, "escritorio">): 
     pedido.contextoDoProcesso,
     pedido.instrucoes,
     pedido.prazo?.tempestividade,
-    pedido.prazo?.fundamento && citacaoDaBaseLegal(pedido.prazo.fundamento),
+    pedido.prazo?.fundamento && !pedido.prazo.fundamentoDaIa && citacaoDaBaseLegal(pedido.prazo.fundamento),
     ...(pedido.calculos ?? []).map((k) => k.memoria),
     pedido.jeito && [pedido.jeito.estilo, pedido.jeito.teses].join("\n"),
     ...(pedido.estrategia?.perguntas ?? []).map((q) => q.resposta),

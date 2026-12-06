@@ -75,6 +75,7 @@ export async function montarPedidoDePeca(
             tipo: prazo.tipo,
             fim: formatarDia(prazo.fim),
             fundamento: prazo.fundamento,
+            fundamentoDaIa: prazo.fundamentoDaIa,
             briefing: textoDoBriefing || undefined,
             tempestividade: (await contaDoPrazo(tx, a.organizationId, prazo)).tempestividade,
           }

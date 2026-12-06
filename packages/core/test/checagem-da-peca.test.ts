@@ -237,6 +237,11 @@ describe("lei que não veio da base de leis", () => {
     expect(marcarLeiSemFonte("Nos termos do art. 9.999\ndo CPC.", new Set())).toBe("Nos termos do art. 9.999\ndo CPC [CONFERIR A LEI: art. 9.999 do CPC].");
   });
 
+  test("o artigo dentro de outra marca de revisão não ganha marca dentro da marca", () => {
+    const texto = "A inversão do ônus [JURISPRUDÊNCIA: inversão do ônus pelo art. 6º, VIII, do CDC] e [A COMPROVAR: nota do art. 9.999 do CPC].";
+    expect(marcarLeiSemFonte(texto, new Set())).toBe(texto);
+  });
+
   test("a súmula e o julgado não são lei: ficam com a conferência deles", () => {
     expect(marcarLeiSemFonte("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.", new Set())).toBe("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.");
   });
