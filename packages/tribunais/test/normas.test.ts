@@ -151,6 +151,23 @@ describe("as versões datadas de cada dispositivo (CF, CPC e CC)", () => {
       ["art50_par1", "2019-09-20", null, "Texto da lei."],
     ]);
   });
+
+  test("revogado é só o que o leitor de hoje chama de revogado: suspensão de aplicação não é revogação", () => {
+    const urn = "urn:lex:br:federal:lei:2015-03-16;13105";
+    const versoes = versoesDaNorma({
+      legislationIdentifier: urn,
+      name: "Lei nº 13.105 de 16/03/2015",
+      hasPart: [
+        // O CPC, art. 611: o texto continua, com a aplicação suspensa por um tempo.
+        { legislationIdentifier: `${urn}!art611_cpt`, workExample: [{ legislationType: "Applicability_Suppression_Version", legislationDate: "2020-06-10", text: "O processo de inventário e de partilha deve ser instaurado dentro de 2 (dois) meses." }] },
+        { legislationIdentifier: `${urn}!art246_cpt_inc1`, workExample: [{ legislationType: "Repeal_Version", legislationDate: "2021-08-26", text: "(Revogado)" }] },
+      ],
+    });
+    expect(versoes.map((v) => [v.dispositivo, v.revogado])).toEqual([
+      ["art611", false],
+      ["art246_inc1", true],
+    ]);
+  });
 });
 
 describe("o texto compilado (CDC, CLT, CP, CPP, CTN, LINDB, Lei 9.099/1995 e Lei 8.213/1991)", () => {
@@ -228,6 +245,44 @@ describe("o texto compilado (CDC, CLT, CP, CPP, CTN, LINDB, Lei 9.099/1995 e Lei
     expect(de("art7-A")?.texto).toBe("Artigo com letra.");
     expect(de("art7-A-A")?.texto).toBe("Artigo com duas letras.");
     expect(de("art10")?.texto).toBe("Artigo com o número digitado errado.");
+  });
+
+  test("o que continua o dispositivo em outro parágrafo entra nele; título, rubrica e data, não", () => {
+    const { dispositivos } = separarArtigos(
+      html(
+        "Art. 1º Será obrigatório exame médico, por conta do empregador:",
+        // Hífen invisível antes do inciso, como na CLT, art. 168.
+        "­­I - na admissão;",
+        "Art. 2º Ao advogado serão devidos honorários de sucumbência, fixados entre o mínimo de 5% (cinco por",
+        // A frase partida em dois parágrafos, como na CLT, art. 791-A.
+        "cento) sobre o valor que resultar da liquidação da sentença.",
+        "Art. 3º Para efeito da jurisdição, o território nacional é dividido em regiões:",
+        "1ª Região – Estado do Rio de Janeiro;",
+        "12ª Região – Estado de Santa Catarina.",
+        "Art. 4º O fator é o seguinte:",
+        "Inverso do índice relativo à renda per capita da entidade participante:",
+        "Até 0,0045 .................................................................................. 0,4",
+        "Art. 5º O presidente fará aos jurados a seguinte exortação:",
+        "Em nome da lei, concito-vos a examinar esta causa com imparcialidade.",
+        "§ 1º Os quesitos serão formulados na seguinte redação:",
+        "O jurado absolve o acusado?",
+        "Dos Deveres dos Responsáveis Legais de Menores e dos Empregadores.",
+        "Feminicídio (Nome jurídico acrescido pela Lei nº 13.104, de 9/3/2015)",
+        "Art. 6º Revogam-se as disposições em contrário.",
+        "Rio de Janeiro, 1º de maio de 1943; 122º da Independência e 55º da República.",
+      ),
+      { url: "u", minimoDeArtigos: 6 },
+    );
+    const texto = (id: string) => dispositivos.find((d) => d.dispositivo === id)?.texto;
+    expect(texto("art1_inc1")).toBe("na admissão;");
+    expect(texto("art2")).toBe("Ao advogado serão devidos honorários de sucumbência, fixados entre o mínimo de 5% (cinco por cento) sobre o valor que resultar da liquidação da sentença.");
+    expect(texto("art3")).toBe("Para efeito da jurisdição, o território nacional é dividido em regiões: 1ª Região – Estado do Rio de Janeiro; 12ª Região – Estado de Santa Catarina.");
+    expect(texto("art4")).toBe(
+      "O fator é o seguinte: Inverso do índice relativo à renda per capita da entidade participante: Até 0,0045 .................................................................................. 0,4",
+    );
+    expect(texto("art5")).toBe("O presidente fará aos jurados a seguinte exortação: Em nome da lei, concito-vos a examinar esta causa com imparcialidade.");
+    expect(texto("art5_par1")).toBe("Os quesitos serão formulados na seguinte redação: O jurado absolve o acusado?");
+    expect(texto("art6")).toBe("Revogam-se as disposições em contrário.");
   });
 
   test("separação incoerente: erro, para a norma não entrar pela metade", () => {

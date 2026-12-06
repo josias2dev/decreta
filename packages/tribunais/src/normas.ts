@@ -158,7 +158,10 @@ interface VersaoComTipo extends Versao {
   temporalCoverage?: unknown;
 }
 
-const ehRevogacao = (tipo: string, texto: string) => /Repeal|Suppression/.test(tipo) || /^\((revogad|suprimid)[oa]s?\b/i.test(texto);
+/** Revogado como o leitor do texto em vigor (`emVigor`) sempre chamou: a suspensão da aplicação de um texto que continua não é revogação. */
+const revogadoNoPortal = (tipo: string, texto: string) => /Repeal/.test(tipo) || /^\(revogad[oa]\)/i.test(texto);
+/** A versão que tira o texto (revogação, supressão), para desempatar duas versões da mesma data; e o revogado do texto compilado. */
+const ehRevogacao = (tipo: string, texto: string) => /Repeal|^Suppression/.test(tipo) || /^\((revogad|suprimid)[oa]s?\b/i.test(texto);
 
 const diaAnterior = (dia: string) => new Date(Date.parse(`${dia}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
@@ -190,17 +193,19 @@ export function versoesDaNorma(json: unknown): VersaoDoDispositivo[] {
         const texto = semHtml(String(v.text));
         const tipo = String(v.legislationType ?? "");
         const fim = typeof v.temporalCoverage === "string" ? v.temporalCoverage.split("/")[1] || null : null;
-        return { dispositivo, texto, revogado: ehRevogacao(tipo, texto), desde: typeof v.legislationDate === "string" ? v.legislationDate : null, ate: fim, url };
+        const versao = { dispositivo, texto, revogado: revogadoNoPortal(tipo, texto), desde: typeof v.legislationDate === "string" ? v.legislationDate : null, ate: fim, url };
+        return { versao, semTexto: ehRevogacao(tipo, texto) };
       })
-      .sort((a, b) => (a.desde ?? "").localeCompare(b.desde ?? ""));
+      .sort((a, b) => (a.versao.desde ?? "").localeCompare(b.versao.desde ?? ""));
     // Duas versões na mesma data (a medida provisória que caiu e a lei que a substituiu): vale a que tem texto, e entre iguais a última.
-    const unicas: VersaoDoDispositivo[] = [];
+    const escolhidas: typeof versoes = [];
     for (const v of versoes) {
-      const anterior = unicas.at(-1);
-      if (anterior && anterior.desde === v.desde) {
-        if (!v.revogado || anterior.revogado) unicas[unicas.length - 1] = v;
-      } else unicas.push(v);
+      const anterior = escolhidas.at(-1);
+      if (anterior && anterior.versao.desde === v.versao.desde) {
+        if (!v.semTexto || anterior.semTexto) escolhidas[escolhidas.length - 1] = v;
+      } else escolhidas.push(v);
     }
+    const unicas = escolhidas.map((e) => e.versao);
     unicas.forEach((v, i) => {
       const proxima = unicas[i + 1];
       if (!v.ate && proxima?.desde) v.ate = diaAnterior(proxima.desde);
@@ -255,6 +260,8 @@ function paragrafosDoHtml(html: string): string[] {
         .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
         .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
         .replace(/&(\w+);/g, (m, nome: string) => ENTIDADES[nome] ?? m)
+        // Hífen invisível e espaço de largura zero (a CLT tem "­­­I - na admissão").
+        .replace(/[­​-‍﻿]/g, "")
         .replace(/\s+/g, " ")
         .trim(),
     )
@@ -269,8 +276,15 @@ const PARAGRAFO = /^§\s*(\d+)\s*(?:º|°|o(?=[\s.\-–—]))?(?:\s*-\s*([A-Z])\
 const PARAGRAFO_UNICO = /^Par[áa]grafo\s+[úu]nico\s*[.\-–—:]?\s*/i;
 const INCISO = /^([IVXLCDM]+)(?:\s*-\s*([A-Z]))?\s*[-–—]\s*/;
 const ALINEA = /^([a-z])\)\s*/;
-// O que continua o dispositivo anterior: a pena do tipo penal e os itens numerados.
-const CONTINUACAO = /^(Pena\s*[-–—:]|\d+(?:\.\d+)*\s*[.)–-]\s)/;
+/**
+ * O que continua o dispositivo anterior em outro parágrafo: a pena do tipo penal, os itens
+ * numerados ("1)", "1ª Região –"), a frase partida (começa em minúscula), a linha de tabela
+ * pontilhada e a fala que a lei transcreve (termina em ":", "?" ou "."). Títulos ("Dos Deveres…"),
+ * rubricas do CP (sem ponto final), notas entre parênteses e o local e a data do fim ficam de fora.
+ */
+const CONTINUACAO = /^(Pena\s*[-–—:]|\d+(?:\.\d+)*\s*[.)–-]\s|\d+[ªº]\s|[a-zà-ÿ])|\.{5,}|[:?]$/;
+const FALA = /^[A-ZÀ-Ý].*\.$/;
+const NAO_CONTINUA = /^(D[oa]s?|Disposições?)\s|da Independência/;
 const ABRE_CITACAO = /^["“]/;
 const FECHA_CITACAO = /["”]\s*(?:\(NR\))?\s*[.;,]?\s*(?:\([^()]*\))?\s*$/;
 
@@ -371,7 +385,7 @@ export function separarArtigos(html: string, opcoes: OpcoesDaSeparacao): NormaSe
       continue;
     }
     // Títulos, rubricas, local, data e assinaturas ficam de fora; só entra o que continua o dispositivo.
-    if (CONTINUACAO.test(p) || (atual && !(atual as VersaoDoDispositivo).texto)) juntar(p);
+    if (((CONTINUACAO.test(p) || FALA.test(p)) && !NAO_CONTINUA.test(p)) || (atual && !(atual as VersaoDoDispositivo).texto)) juntar(p);
   }
 
   if (citando) throw incoerente("uma citação abre e não fecha");
