@@ -115,6 +115,30 @@ describe.skipIf(!hasTestDatabase)("o assistente no WhatsApp propõe em vez de re
     expect(conversa.mensagens.filter((m) => m.revisao).map((m) => ({ direcao: m.direcao, texto: m.texto, revisao: m.revisao }))).toEqual([{ direcao: "saida", texto: textoDe(r[0]), revisao: "trava: 24/04" }]);
   });
 
+  test("a resposta que manda tocar num botão da tela (que não existe no WhatsApp) não sai: a IA refaz, sabendo qual", async () => {
+    const url = `https://decreta.local/prazos/${prazoDo(item)}`;
+    c.ia.respostas.whatsapp = ['Abra o prazo e clique no botão "Gerar peça", na aba Peças.', `A peça você gera no Decreta, no prazo:\n${url}`];
+    const chamadas = c.ia.chamadas.length;
+    const r = await c.escreve("beatriz", "gera a peça desse prazo");
+    expect(c.ia.chamadas.length - chamadas).toBe(2);
+    const pedido = JSON.stringify(c.ia.pedidos.whatsapp);
+    expect(pedido).toContain("não existe no WhatsApp");
+    expect(pedido).toContain('o botão \\"Gerar peça\\"');
+    expect(pedido).toContain("a aba Peças");
+    expect(r.map((m) => m.saida)).toEqual([{ tipo: "link", texto: "A peça você gera no Decreta, no prazo:", rotulo: "Abrir no Decreta", url, rodape: "Souza & Freitas Advocacia" }]);
+  });
+
+  test("o botão que vai junto da resposta (o da proposta) pode ser citado: sai sem refazer", async () => {
+    const p = await prazoConfirmadoDaBeatriz();
+    c.ia.respostas.whatsapp = [{ ferramentas: [{ nome: "proporCumprido", entrada: { prazoId: p.id } }] }, 'Toque no botão "Marcar cumprido" para dar baixa.'];
+    const chamadas = c.ia.chamadas.length;
+    const r = await c.escreve("beatriz", `já fiz a ${p.tipo.toLowerCase()}`);
+    // Duas rodadas da mesma resposta (a proposta e o texto), sem a terceira, de refazer.
+    expect(c.ia.chamadas.length - chamadas).toBe(2);
+    expect(textoDe(r[0])).toBe('Toque no botão "Marcar cumprido" para dar baixa.');
+    expect(titulosDe(r[0])).toEqual(["Marcar cumprido"]);
+  });
+
   test("a resposta com um link só do Decreta, numa linha própria, vira o botão Abrir no Decreta", async () => {
     const url = `https://decreta.local/prazos/${prazoDo(item)}`;
     c.ia.respostas.whatsapp = [`Esse prazo é do Rafael: a confirmação chega para ele.\n${url}`];

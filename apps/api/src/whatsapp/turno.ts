@@ -25,6 +25,7 @@ import { filaDaPessoa, mensagemDoItem } from "./fila.ts";
 import { entradasSemResposta, marcarEntradas, marcarParaRevisao, ultimaEscolha } from "./mensagens.ts";
 import { nomeDe, pendentesDa, propor, simDigitadoVale } from "./propostas.ts";
 import { agoraDe, type DepsDoAgente } from "./tipos.ts";
+import { foraDoWhatsapp } from "./interface.ts";
 import { naoConferem } from "./trava.ts";
 import { desligarVinculo, type PessoaNoWhatsapp } from "./vinculo.ts";
 
@@ -39,6 +40,8 @@ export interface Bastidores {
   atalho?: string;
   /** A trava barrou a resposta (o que não conferiu). */
   revisao?: string;
+  /** A resposta refeita ainda citava algo da tela que não existe no WhatsApp (botão, aba, menu). */
+  daTela?: string;
 }
 
 export interface Turno {
@@ -348,8 +351,16 @@ export async function responderTurno(deps: DepsDoAgente, pessoa: PessoaNoWhatsap
     return { resposta, partes: [...partes, { tipo: "texto", texto: resposta }], fontes };
   }
 
-  // A trava: o que a resposta afirma (data, processo, dias, valor) precisa estar numa fonte do turno. Não está:
-  // a IA refaz uma vez, sabendo o quê; se ainda não estiver, sai a resposta fixa e a conversa fica para revisão.
+  /** Os botões que saem com esta resposta: só estes a resposta pode mandar tocar. */
+  const rotulosDaVez = () => [
+    "Abrir no Decreta",
+    ...botoes.map((b) => b.titulo),
+    ...extras.flatMap((e) => (e.tipo === "botoes" ? e.botoes.map((b) => b.titulo) : e.tipo === "lista" ? [e.botao] : e.tipo === "link" ? [e.rotulo] : [])),
+  ];
+
+  // A trava: o que a resposta afirma (data, processo, dias, valor) precisa estar numa fonte do turno, e o botão
+  // que ela manda tocar precisa ir junto (a tela do Decreta não existe no WhatsApp). Não está: a IA refaz uma
+  // vez, sabendo o quê; se a data ainda não conferir, sai a resposta fixa e a conversa fica para revisão.
   const fixas = [JSON.stringify(preparado.historico), t, instrucoesDeAgoraNoWhatsapp(quem)];
   let final: Awaited<ReturnType<typeof rodada>>;
   let revisao: string | undefined;
@@ -357,14 +368,23 @@ export async function responderTurno(deps: DepsDoAgente, pessoa: PessoaNoWhatsap
     const primeira = await rodada(historico);
     final = primeira;
     const faltam = naoConferem(primeira.resposta, [...fixas, ...primeira.fontes], pessoa.timezone);
-    if (faltam.length) {
+    const daTela = foraDoWhatsapp(primeira.resposta, rotulosDaVez());
+    if (faltam.length || daTela.length) {
       botoes.length = 0;
       extras.length = 0;
-      const correcao = `[Conferência do Decreta, não é a pessoa escrevendo] Isto da sua resposta não veio das consultas: ${faltam.join(", ")}. Refaça a resposta só com o que as ferramentas devolverem (consulte de novo se precisar). Sem base, diga o que falta.`;
+      const motivos = [
+        faltam.length && `Isto da sua resposta não veio das consultas: ${faltam.join(", ")}. Refaça a resposta só com o que as ferramentas devolverem (consulte de novo se precisar). Sem base, diga o que falta.`,
+        daTela.length &&
+          `Isto da sua resposta não existe no WhatsApp: ${daTela.join(", ")}. Aqui não há a tela do Decreta (abas, menus, ícones e os botões de lá), e a pessoa toca, não clica. Só cite um botão que vá junto desta resposta (os das ferramentas de propor, de escolher e de mostrarNaFila); se uma delas resolve, use. Para o que só se faz na tela, dê o link do item, numa linha própria.`,
+      ].filter(Boolean);
+      const correcao = `[Conferência do Decreta, não é a pessoa escrevendo] ${motivos.join(" ")}`;
       const segunda = await rodada([...historico, { papel: "ia", texto: primeira.resposta, partes: primeira.partes }, { papel: "pessoa", texto: correcao }]);
       final = { ...segunda, partes: [...primeira.partes.filter((p) => p.tipo === "ferramenta"), ...segunda.partes] };
       const aindaFaltam = naoConferem(segunda.resposta, [...fixas, ...primeira.fontes, ...segunda.fontes], pessoa.timezone);
       if (aindaFaltam.length) revisao = `trava: ${aindaFaltam.join(", ")}`;
+      // O botão da tela que sobrou não barra a resposta (não é dado errado): fica anotado para o Laboratório.
+      const aindaDaTela = foraDoWhatsapp(segunda.resposta, rotulosDaVez());
+      if (aindaDaTela.length) bastidores.daTela = aindaDaTela.join(", ");
     }
   } catch (err) {
     deps.log("whatsapp: a IA falhou no turno", { organizationId: pessoa.organizationId, userId: pessoa.userId, error: err instanceof Error ? err.message : String(err) });
