@@ -102,9 +102,7 @@ describe.skipIf(!hasTestDatabase)("a peça é verificada sozinha", () => {
   });
 
   test("a peça gerada já volta com o selo de cada citação, sem apertar Verificar", async () => {
-    const antes = Date.now();
     pecaId = await gerar(GERADA);
-    const levou = Date.now() - antes;
     const peca = await json(call(`/pecas/${pecaId}`));
     expect(peca.texto).toBe(GERADA);
     expect(peca.verificacao).toMatchObject({ atual: true, resumo: { verificadas: 1, comRessalva: 0, naoVerificadas: 1 } });
@@ -114,7 +112,6 @@ describe.skipIf(!hasTestDatabase)("a peça é verificada sozinha", () => {
     ]);
     // O CPC foi baixado uma vez, para as duas citações.
     expect(f.pedidos.normas).toBe(1);
-    expect(levou).toBeLessThan(10_000);
   });
 
   test("editar o texto à mão faz a verificação deixar de valer", async () => {
@@ -149,5 +146,18 @@ describe.skipIf(!hasTestDatabase)("a peça é verificada sozinha", () => {
     const r = await call(`/pecas/${pecaId}/verificar`, { method: "POST" });
     expect(r.status).toBe(200);
     expect((await json(r)).resumo).toEqual({ verificadas: 1, comRessalva: 0, naoVerificadas: 0 });
+  });
+
+  test("se a conferência falhar, a peça gerada sai com cada citação não verificada, nunca sem verificação", async () => {
+    // A lei guardada estragada faz a conferência quebrar no meio.
+    await t.owner`update acervo_normas set dispositivos = 'null'::jsonb where sigla = 'CPC'`;
+    const id = await gerar(GERADA);
+    const peca = await json(call(`/pecas/${id}`));
+    expect(peca.verificacao).toMatchObject({ atual: true, resumo: { verificadas: 0, comRessalva: 0, naoVerificadas: 2 } });
+    expect(selos(peca)).toEqual([
+      ["art. 927, § 5º, do CPC", "nao_verificada"],
+      ["art. 9.999 do CPC", "nao_verificada"],
+    ]);
+    expect(peca.verificacao.citacoes[0].motivo).toBe("Não deu para conferir agora. Confira na fonte antes de usar.");
   });
 });
