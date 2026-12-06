@@ -129,6 +129,9 @@ describe.skipIf(!hasTestDatabase)("a peça pesquisa a lei antes de escrever", ()
     const { id } = await gerar("# Contestação\n\nO art. 8.888 do CPC nada diz.");
     const conferida = await json(call(`/pecas/${id}/conferir-fatos`, { method: "POST" }));
     expect(conferida.texto).toContain("[CONFERIR A LEI: art. 8.888 do CPC]");
+    // O artigo fora da base sai não verificado: a revisão pede a confirmação do advogado antes (o portão da fase 6).
+    expect((await call(`/pecas/${id}`, { method: "PUT", json: { situacao: "revisada" } })).status).toBe(409);
+    expect((await call(`/pecas/${id}/citacoes/confirmar`, { method: "POST", json: { chave: "dispositivo:CPC:art8888", trecho: "art. 8.888 do CPC" } })).status).toBe(200);
     const r = await call(`/pecas/${id}`, { method: "PUT", json: { situacao: "revisada" } });
     expect(r.status).toBe(200);
   });

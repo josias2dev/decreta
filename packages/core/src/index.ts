@@ -11,6 +11,7 @@ export * from "./documentos.ts";
 export * from "./peca.ts";
 export * from "./checagem-da-peca.ts";
 export * from "./conferencia-dos-fatos.ts";
+export * from "./conferencia-dos-fundamentos.ts";
 export * from "./diferenca.ts";
 export * from "./estrategia-da-peca.ts";
 export * from "./pjecalc.ts";

@@ -2,17 +2,23 @@
  * Cada fato da peça aponta para o trecho: monta as fontes numeradas do processo,
  * pede à IA a ligação de cada afirmação e deixa o código conferir. Sem a IA
  * (cliente que recusou, IA desligada ou fora do ar), o código confere o que dá:
- * datas, valores, eventos, folhas e julgados. O resultado fica guardado na peça.
+ * datas, valores, eventos, folhas e julgados. Na mesma rodada, a auditoria
+ * assistida dos fundamentos liga cada afirmação jurídica à lei ou ao julgado que
+ * a peça citou ou recuperou. O resultado fica guardado na peça.
  */
-import { conferirFatos, diaDoInstante, extrairCitacoes, formatarDia, type FatoListado } from "@decreta/core";
-import { acervoDocumentos, clientes, documentos, movimentacoes, organization, pecas, prazos, processos, publicacoes, withTenant, type ConferenciaDaPeca, type Database, type Tx } from "@decreta/db";
-import { colherChamadas, ligarFatosDaPeca, type ChamadaDaIa, type FonteParaIa, type Ia } from "@decreta/ia";
+import { aSustentar, conferirFatos, conferirFundamentos, diaDoInstante, extrairCitacoes, formatarDia, type FatoListado, type FonteDoFundamento, type FundamentoListado, type VereditoDaSustentacao } from "@decreta/core";
+import { acervoDocumentos, clientes, documentos, modelos, movimentacoes, organization, pecas, prazos, processos, publicacoes, withTenant, type ConferenciaDaPeca, type Database, type FundamentosDaPeca, type Tx } from "@decreta/db";
+import { colherChamadas, conferirSustentacao, ligarFatosDaPeca, listarFundamentosDaPeca, tipoDePeca, type ChamadaDaIa, type FonteParaIa, type Ia, type ModeloParaIa } from "@decreta/ia";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { hashDoTexto } from "./acervo.ts";
 import { calculosParaPeca } from "./calculos.ts";
 import { semIa } from "./contexto.ts";
+import { ehLiteral } from "./jurisprudencia.ts";
+import { leiParaPeca } from "./lei-da-peca.ts";
+import { dispositivoPelaChave } from "./leis.ts";
 import { contaDoPrazo } from "./prazos.ts";
 import { procedenciaDe } from "./procedencia.ts";
+import { rotuloDoPrecedente } from "./radar.ts";
 
 export class TextoMudou extends Error {}
 
@@ -63,12 +69,93 @@ export interface DepsDosFatos {
   log: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
+/** Quantas afirmações jurídicas a auditoria confere, no máximo: cada uma pode custar uma chamada de sustentação. */
+const MAXIMO_DE_FUNDAMENTOS = 40;
+/** Quantas sustentações rodam ao mesmo tempo: o botão espera por elas. */
+const SUSTENTACOES_JUNTAS = 4;
+/** Quantas fontes vão à IA da auditoria: a lei recuperada tem teto de 12, o resto vem do texto. */
+const MAXIMO_DE_FONTES = 30;
+
 /**
- * Confere a peça e guarda o resultado. O texto recebe as marcas [A COMPROVAR: ...];
- * se ninguém mexeu nele desde a geração, a marca faz parte da versão entregue.
- * Devolve nulo quando a peça não existe; `TextoMudou` se alguém salvou no meio.
+ * O que a peça citou ou recuperou, com o texto guardado: a lei recuperada para
+ * ela (a mesma busca local de antes de escrever), os artigos e julgados citados
+ * no texto e os julgados escolhidos do acervo. Revogado e cancelado não entram.
+ * É o que a IA da auditoria pode apontar.
  */
-export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: string, pecaId: string, signal?: AbortSignal): Promise<{ texto: string; conferencia: ConferenciaDaPeca } | null> {
+async function fontesDosFundamentos(
+  db: Database,
+  a: { peca: typeof pecas.$inferSelect; instrucoes: string; fundamentoDoPrazo: string | null; modelos: ModeloParaIa[] },
+  log: DepsDosFatos["log"],
+): Promise<FonteDoFundamento[]> {
+  const { peca } = a;
+  const tipo = tipoDePeca(peca.tipo) ?? tipoDePeca("outro")!;
+  const saida = new Map<string, FonteDoFundamento>();
+  for (const l of await leiParaPeca(db, { tipo, instrucoes: a.instrucoes, estrategia: peca.estrategia, modelos: a.modelos, fundamentoDoPrazo: a.fundamentoDoPrazo }, log)) saida.set(l.chave, l);
+  const citadas = [...new Set([...extrairCitacoes(peca.texto).map((c) => c.chave), ...peca.julgados.map((j) => j.chave)])];
+  for (const chave of citadas.filter((c) => c.startsWith("dispositivo:") && !saida.has(c))) {
+    const d = await dispositivoPelaChave(db, chave);
+    if (d && !d.revogado) saida.set(chave, { chave, rotulo: d.rotulo, texto: d.texto });
+  }
+  const julgados = citadas.filter((c) => !c.startsWith("dispositivo:"));
+  const docs = julgados.length ? await db.select().from(acervoDocumentos).where(inArray(acervoDocumentos.chave, julgados)) : [];
+  for (const d of docs) if (!d.cancelado && d.texto?.trim()) saida.set(d.chave, { chave: d.chave, rotulo: rotuloDoPrecedente(d.chave), texto: d.texto });
+  return [...saida.values()].slice(0, MAXIMO_DE_FONTES);
+}
+
+/** Roda `fn` em cada item, poucos de cada vez. */
+async function emLotes<T, R>(itens: readonly T[], fn: (item: T) => Promise<R>): Promise<R[]> {
+  const saida: R[] = [];
+  for (let i = 0; i < itens.length; i += SUSTENTACOES_JUNTAS) saida.push(...(await Promise.all(itens.slice(i, i + SUSTENTACOES_JUNTAS).map(fn))));
+  return saida;
+}
+
+/**
+ * A auditoria assistida dos fundamentos, sobre o texto que a conferência dos
+ * fatos deixou: a IA lista cada afirmação jurídica e a chave que a sustenta, o
+ * código confere a chave e o trecho, e o segundo passo de IA diz se o trecho
+ * sustenta a afirmação. Sem a IA, ou com ela falhando, nada é marcado e a peça
+ * não fica conferida. Nunca lança.
+ */
+async function auditarFundamentos(
+  deps: DepsDosFatos,
+  a: { pecaId: string; texto: string; listados: Promise<FundamentoListado[]> | null; fontes: FonteDoFundamento[]; chamadas: ChamadaDaIa[]; semLigacao: FundamentosDaPeca["semLigacao"] },
+  signal?: AbortSignal,
+): Promise<{ texto: string; fundamentos: Omit<FundamentosDaPeca, "em" | "hashDoTexto"> }> {
+  const vazio = { fundamentos: [], resumo: { fundamentados: 0, comRessalva: 0, aConferir: 0, semVeredito: 0 } };
+  const procedencia = () => (a.chamadas.length ? procedenciaDe(a.chamadas) : null);
+  if (!a.listados) return { texto: a.texto, fundamentos: { semLigacao: a.semLigacao, ...vazio, procedencia: procedencia() } };
+  let listados: FundamentoListado[];
+  try {
+    listados = (await a.listados).slice(0, MAXIMO_DE_FUNDAMENTOS);
+  } catch (err) {
+    deps.log("a auditoria dos fundamentos falhou", { pecaId: a.pecaId, error: err instanceof Error ? err.message : String(err) });
+    return { texto: a.texto, fundamentos: { semLigacao: "ia_falhou", ...vazio, procedencia: procedencia() } };
+  }
+  const entrada = { texto: a.texto, fontes: a.fontes, listados, ehLiteral };
+  const pares = aSustentar(entrada);
+  const vereditos = new Map<string, VereditoDaSustentacao>(
+    await emLotes(pares, async (p): Promise<[string, VereditoDaSustentacao]> => {
+      try {
+        return [p.id, await colherChamadas(a.chamadas, () => conferirSustentacao(deps.ia!, { rotulo: p.rotulo, trecho: p.trecho, afirmacao: p.afirmacao }, signal))];
+      } catch (err) {
+        deps.log("a sustentação de um fundamento não foi conferida", { pecaId: a.pecaId, chave: p.chave, error: err instanceof Error ? err.message : String(err) });
+        return [p.id, null];
+      }
+    }),
+  );
+  const r = conferirFundamentos({ ...entrada, vereditos });
+  return { texto: r.texto, fundamentos: { semLigacao: null, fundamentos: r.fundamentos, resumo: r.resumo, procedencia: procedencia() } };
+}
+
+/**
+ * Confere a peça e guarda o resultado: os fatos (marcas [A COMPROVAR: ...]) e,
+ * na mesma rodada, a auditoria assistida dos fundamentos (marcas
+ * [CONFERIR O FUNDAMENTO: ...]). As duas valem para o texto final, com as marcas
+ * das duas; se ninguém mexeu nele desde a geração, as marcas fazem parte da
+ * versão entregue. Devolve nulo quando a peça não existe; `TextoMudou` se alguém
+ * salvou no meio.
+ */
+export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: string, pecaId: string, signal?: AbortSignal): Promise<{ texto: string; conferencia: ConferenciaDaPeca; fundamentos: FundamentosDaPeca } | null> {
   const lido = await withTenant(deps.db, organizationId, async (tx) => {
     const [peca] = await tx.select().from(pecas).where(eq(pecas.id, pecaId));
     if (!peca) return null;
@@ -80,7 +167,8 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
       .filter((c) => c.tipo !== "dispositivo")
       .map((c) => c.chave);
     const noAcervo = chaves.length ? await tx.select({ chave: acervoDocumentos.chave }).from(acervoDocumentos).where(inArray(acervoDocumentos.chave, chaves)) : [];
-    return { peca, fontes, eventos, recusou: await semIa(tx, { processoId: peca.processoId }), aceitas: new Set([...noAcervo.map((d) => d.chave), ...peca.julgados.map((j) => j.chave)]) };
+    const usados = peca.modelos.length ? await tx.select({ titulo: modelos.titulo, tese: modelos.tese, texto: modelos.texto }).from(modelos).where(inArray(modelos.id, peca.modelos)) : [];
+    return { peca, prazo: prazo ?? null, fontes, eventos, modelos: usados, recusou: await semIa(tx, { processoId: peca.processoId }), aceitas: new Set([...noAcervo.map((d) => d.chave), ...peca.julgados.map((j) => j.chave)]) };
   });
   if (!lido) return null;
   const { peca } = lido;
@@ -88,7 +176,14 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
   let listados: FatoListado[] | null = null;
   let semLigacao: ConferenciaDaPeca["semLigacao"] = lido.recusou ? "cliente_sem_ia" : deps.ia ? null : "ia_desligada";
   const chamadas: ChamadaDaIa[] = [];
-  if (!semLigacao && peca.texto.trim()) {
+  // A lista dos fundamentos sai junto com a dos fatos: as duas leem o texto como está.
+  const chamadasDosFundamentos: ChamadaDaIa[] = [];
+  const temTexto = !semLigacao && !!peca.texto.trim();
+  const fontesDosFund = temTexto ? await fontesDosFundamentos(deps.db, { peca, instrucoes: [peca.instrucoes, lido.prazo?.tipo].filter(Boolean).join("\n"), fundamentoDoPrazo: lido.prazo?.fundamento ?? null, modelos: lido.modelos }, deps.log) : [];
+  const listadosDosFund = temTexto ? colherChamadas(chamadasDosFundamentos, () => listarFundamentosDaPeca(deps.ia!, { texto: peca.texto, fontes: fontesDosFund }, signal)) : null;
+  // Sem rejeição solta enquanto os fatos rodam: o erro é lido na auditoria.
+  listadosDosFund?.catch(() => {});
+  if (temTexto) {
     try {
       listados = await colherChamadas(chamadas, () => ligarFatosDaPeca(deps.ia!, { texto: peca.texto, fontes: lido.fontes }, signal));
     } catch (err) {
@@ -98,16 +193,26 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
   }
 
   const r = conferirFatos({ texto: peca.texto, fontes: lido.fontes, listados, eventos: lido.eventos, citacoesAceitas: lido.aceitas });
-  const conferencia: ConferenciaDaPeca = { em: new Date().toISOString(), hashDoTexto: hashDoTexto(r.texto), semLigacao, fatos: r.fatos, avisos: r.avisos, resumo: r.resumo, procedencia: chamadas.length ? procedenciaDe(chamadas) : null };
-  const mudouOTexto = r.texto !== peca.texto;
+  const auditada = await auditarFundamentos(
+    deps,
+    { pecaId, texto: r.texto, listados: listadosDosFund, fontes: fontesDosFund, chamadas: chamadasDosFundamentos, semLigacao: lido.recusou ? "cliente_sem_ia" : deps.ia ? null : "ia_desligada" },
+    signal,
+  );
+  const em = new Date().toISOString();
+  const hash = hashDoTexto(auditada.texto);
+  const conferencia: ConferenciaDaPeca = { em, hashDoTexto: hash, semLigacao, fatos: r.fatos, avisos: r.avisos, resumo: r.resumo, procedencia: chamadas.length ? procedenciaDe(chamadas) : null };
+  const fundamentos: FundamentosDaPeca = { em, hashDoTexto: hash, ...auditada.fundamentos };
+  const texto = auditada.texto;
+  const mudouOTexto = texto !== peca.texto;
   const gravou = await withTenant(deps.db, organizationId, (tx) =>
     tx
       .update(pecas)
       .set({
         conferencia,
-        texto: r.texto,
+        fundamentos,
+        texto,
         // A marca é da entrega, não da pessoa: só depois de editar é que a versão da IA fica para trás.
-        ...(peca.textoGerado === peca.texto ? { textoGerado: r.texto } : {}),
+        ...(peca.textoGerado === peca.texto ? { textoGerado: texto } : {}),
         // A revisão vale para o texto que a pessoa leu.
         ...(mudouOTexto && peca.situacao === "revisada" ? { situacao: "rascunho" as const, revisadaPor: null, revisadaEm: null } : {}),
       })
@@ -115,5 +220,5 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
       .returning({ id: pecas.id }),
   );
   if (!gravou.length) throw new TextoMudou();
-  return { texto: r.texto, conferencia };
+  return { texto, conferencia, fundamentos };
 }

@@ -274,6 +274,13 @@
       "when": 1796563802545,
       "tag": "0038_dispositivos_das_leis",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796567448889,
+      "tag": "0039_fundamentos_da_peca",
+      "breakpoints": true
     }
   ]
 }

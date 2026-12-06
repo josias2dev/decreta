@@ -26,7 +26,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import type { AvisoDaConferencia, EstrategiaDaPeca, FatoDaPeca, ResultadoDaConferencia } from "@decreta/core";
+import type { AvisoDaConferencia, ConfirmacaoDeCitacao, EstrategiaDaPeca, FatoDaPeca, FundamentoDaPeca, ResultadoDaConferencia, ResultadoDosFundamentos } from "@decreta/core";
 import { organization, user } from "./auth.ts";
 
 /** Papel sem login criado na migration 0000; o usuário de conexão herda dele. */
@@ -591,6 +591,18 @@ export interface ConferenciaDaPeca {
   procedencia: Procedencia | null;
 }
 
+/** A auditoria assistida dos fundamentos (`conferirFundamentos` de @decreta/core), feita junto da conferência dos fatos. */
+export interface FundamentosDaPeca {
+  em: string;
+  /** sha256 do texto auditado: mudou o texto, a auditoria deixa de valer. */
+  hashDoTexto: string;
+  /** Por que a IA não listou os fundamentos, quando não listou: nada foi auditado. */
+  semLigacao: ConferenciaDaPeca["semLigacao"];
+  fundamentos: FundamentoDaPeca[];
+  resumo: ResultadoDosFundamentos["resumo"];
+  procedencia: Procedencia | null;
+}
+
 /** Um julgado que a pessoa escolheu do acervo. A citação é montada pelo servidor, a partir do banco. */
 export interface JulgadoDaPeca {
   chave: string;
@@ -645,6 +657,10 @@ export const pecas = pgTable(
     estrategia: jsonb("estrategia").$type<EstrategiaDaPeca>(),
     /** Os julgados que a pessoa escolheu do acervo, com o selo de quando entraram. */
     julgados: jsonb("julgados").$type<JulgadoDaPeca[]>().notNull().default([]),
+    /** A última auditoria assistida dos fundamentos, com o hash do texto auditado. */
+    fundamentos: jsonb("fundamentos").$type<FundamentosDaPeca>(),
+    /** Cada citação "não verificada" que o advogado confirmou, com quem e quando. Vale pela chave e pelo trecho. */
+    confirmacoes: jsonb("confirmacoes").$type<ConfirmacaoDeCitacao[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -668,6 +684,8 @@ export const revisoesDePeca = pgTable(
     /** De onde veio a versão revisada: gerar a peça de novo não muda o que já foi revisado. */
     procedencia: jsonb("procedencia").$type<Procedencia>(),
     textoFinal: text("texto_final").notNull(),
+    /** As citações não verificadas que o advogado confirmou para esta revisão: quem e quando. */
+    confirmacoes: jsonb("confirmacoes").$type<ConfirmacaoDeCitacao[]>().notNull().default([]),
     revisadaPor: pessoa("revisada_por"),
     revisadaEm: timestamp("revisada_em", { withTimezone: true }).notNull().defaultNow(),
   },

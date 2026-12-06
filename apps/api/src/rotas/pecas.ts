@@ -1,5 +1,5 @@
-import { aplicarTrocas, checarPeca, conferirEstrategia, extrairCitacoes, marcarLeiSemFonte, type EstrategiaBruta, type EstrategiaDaPeca } from "@decreta/core";
-import { acervoDocumentos, analises, documentos, modelos, pecas, prazos, processos, revisoesDePeca, withTenant } from "@decreta/db";
+import { aplicarTrocas, checarPeca, citacoesAConfirmar, conferirEstrategia, estadoDaConferencia, extrairCitacoes, marcarLeiSemFonte, semMarcasDaLei, type ConfirmacaoDeCitacao, type EstrategiaBruta, type EstrategiaDaPeca } from "@decreta/core";
+import { acervoDocumentos, analises, documentos, modelos, pecas, prazos, processos, revisoesDePeca, withTenant, type VerificacaoDaPeca } from "@decreta/db";
 import { MIME_DOCX, nomeDoArquivo } from "@decreta/documentos";
 import { ajustarPeca, CATALOGO, colherChamadas, GRUPOS_DE_PECA, gerarPeca, IaRecusou, impressao, leiPermitidaNoPedido, pecaParaPrazo, proporEstrategia, RODAPE_IA, tipoDePeca, type ChamadaDaIa, type Ia } from "@decreta/ia";
 import { procedenciaDe } from "../servicos/procedencia.ts";
@@ -103,6 +103,14 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
       const revisor = p.revisadaPor ? pessoas.get(p.revisadaPor) : undefined;
       const usados = p.modelos.length ? await tx.select({ id: modelos.id, titulo: modelos.titulo }).from(modelos).where(inArray(modelos.id, p.modelos)) : [];
       const revisoes = await tx.select().from(revisoesDePeca).where(eq(revisoesDePeca.pecaId, p.id)).orderBy(desc(revisoesDePeca.revisadaEm));
+      const hash = hashDoTexto(p.texto);
+      const verificacao = p.verificacao ? { ...p.verificacao, atual: p.verificacao.hashDoTexto === hash } : null;
+      const conferencia = p.conferencia ? { ...p.conferencia, atual: p.conferencia.hashDoTexto === hash } : null;
+      const fundamentos = p.fundamentos ? { ...p.fundamentos, atual: p.fundamentos.hashDoTexto === hash } : null;
+      const pessoaDe = (userId: string | null) => {
+        const x = userId ? pessoas.get(userId) : undefined;
+        return x ? { id: x.id, nome: x.nome, apelido: x.apelido, iniciais: x.iniciais, oab: x.oab } : null;
+      };
       return c.json({
         id: p.id,
         processoId: p.processoId,
@@ -129,16 +137,24 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
             por: por ? { id: por.id, nome: por.nome, apelido: por.apelido, iniciais: por.iniciais, oab: por.oab } : null,
             geradaPorIa: r.textoGerado !== null,
             ...mudancaNaRevisao(r.textoGerado, r.textoFinal),
+            /** As citações não verificadas que o advogado confirmou para esta revisão. */
+            confirmacoes: r.confirmacoes.map((x) => ({ chave: x.chave, trecho: x.trecho, por: pessoaDe(x.por), em: x.em })),
           };
         }),
         semIa: await semIa(tx, { processoId: p.processoId }),
         /** A última verificação das citações; `atual` cai quando o texto muda depois dela. */
-        verificacao: p.verificacao ? { ...p.verificacao, atual: p.verificacao.hashDoTexto === hashDoTexto(p.texto) } : null,
+        verificacao,
         /** As partes como o cadastro diz, para a checagem da qualificação. */
         partes: (await paraQualificar(tx, p.processoId)).partes,
         geradaPorIa: p.textoGerado !== null,
         /** Cada fato ligado ao trecho; `atual` cai quando o texto muda depois da conferência. */
-        conferencia: p.conferencia ? { ...p.conferencia, atual: p.conferencia.hashDoTexto === hashDoTexto(p.texto) } : null,
+        conferencia,
+        /** A auditoria assistida dos fundamentos; `atual` cai junto com as outras quando o texto muda. */
+        fundamentos,
+        /** Derivado aqui, das três conferências e das pendências do texto: ninguém marca à mão. */
+        conferida: estadoDaConferencia({ texto: p.texto, verificacao, fatos: conferencia, fundamentos, demonstracao: c.get("demonstracao") }),
+        /** Cada citação "não verificada" do texto atual, com quem a confirmou. Sem verificação atual, vazio. */
+        aConfirmar: verificacao?.atual ? citacoesAConfirmar(verificacao.citacoes, p.confirmacoes).map((x) => ({ ...x, confirmacao: x.confirmacao && { por: pessoaDe(x.confirmacao.por), em: x.confirmacao.em } })) : [],
         estrategia: p.estrategia,
         julgados: p.julgados,
       });
@@ -148,6 +164,7 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
   /**
    * Cada fato aponta para o trecho: a IA liga, o código confere e o que não
    * confere sai marcado no texto. Sem a IA, valem as conferências por código.
+   * Na mesma rodada, a auditoria assistida dos fundamentos.
    */
   app.post("/pecas/:id/conferir-fatos", comLimiteDaIa(deps), async (c) => {
     const pecaId = id(c);
@@ -159,8 +176,8 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     if (!r) falha(404, "nao_encontrado");
     // As marcas que a conferência pôs mudaram o texto: a verificação que valia continua valendo para o texto marcado.
     if (antes && r.texto !== antes.texto && antes.verificacao?.hashDoTexto === hashDoTexto(antes.texto)) await verificarPecaSemFalhar({ db, fetch: deps.captura.fetch, log: deps.log }, c.get("orgId"), pecaId, r.texto);
-    await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.fatos_conferidos", detalhes: { pecaId, ...r.conferencia.resumo, avisos: r.conferencia.avisos.length }, ip: ip(c) }, deps.log);
-    return c.json({ texto: r.texto, conferencia: { ...r.conferencia, atual: true } });
+    await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.fatos_conferidos", detalhes: { pecaId, ...r.conferencia.resumo, avisos: r.conferencia.avisos.length, fundamentos: r.fundamentos.resumo }, ip: ip(c) }, deps.log);
+    return c.json({ texto: r.texto, conferencia: { ...r.conferencia, atual: true }, fundamentos: { ...r.fundamentos, atual: true } });
   });
 
   /** Antes de gerar: as teses com a evidência, as provas, os capítulos e as perguntas que mudam a peça. */
@@ -291,6 +308,31 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     return c.json({ verificadaEm: verificacao.em, resumo: verificacao.resumo, citacoes: verificacao.citacoes });
   });
 
+  /**
+   * O advogado confirma uma citação "não verificada" do texto atual: grava quem e
+   * quando. A confirmação vale pela chave e pelo trecho, enquanto a citação
+   * continuar igual no texto; entra no registro da revisão.
+   */
+  app.post("/pecas/:id/citacoes/confirmar", async (c) => {
+    const pecaId = id(c);
+    const b = await corpo(c, z.object({ chave: z.string().trim().min(1).max(200), trecho: z.string().trim().min(1).max(500) }));
+    const confirmacao = await tenant(c, deps, async (tx) => {
+      if (!(await pessoasDoEscritorio(db, tx, c.get("orgId"))).get(c.get("userId"))?.oab) falha(403, "sem_oab", "Só advogado com OAB cadastrada no perfil confirma uma citação da peça.");
+      const [p] = await tx.select({ texto: pecas.texto, verificacao: pecas.verificacao, confirmacoes: pecas.confirmacoes }).from(pecas).where(eq(pecas.id, pecaId));
+      if (!p) falha(404, "nao_encontrado");
+      const atual = p.verificacao?.hashDoTexto === hashDoTexto(p.texto) ? p.verificacao : null;
+      // A mesma regra de "mesma citação" da lista: a confirmação pedida casa com a citação do texto.
+      const alvo = atual ? citacoesAConfirmar(atual.citacoes, [{ ...b, por: "", em: "" }]).find((x) => x.confirmacao) : undefined;
+      if (!alvo) falha(409, "citacao_fora_do_texto", "Esta citação não está entre as não verificadas do texto atual. Verifique as citações de novo.");
+      const nova: ConfirmacaoDeCitacao = { chave: alvo.chave, trecho: alvo.trecho, por: c.get("userId"), em: new Date().toISOString() };
+      const outras = p.confirmacoes.filter((x) => !(x.chave === nova.chave && x.trecho === nova.trecho));
+      await tx.update(pecas).set({ confirmacoes: [...outras, nova] }).where(eq(pecas.id, pecaId));
+      return nova;
+    });
+    await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.citacao_confirmada", detalhes: { pecaId, chave: confirmacao.chave, trecho: confirmacao.trecho }, ip: ip(c) }, deps.log);
+    return c.json({ ok: true, em: confirmacao.em });
+  });
+
   /** As duas versões de uma revisão: a que a IA entregou e a que a pessoa revisou. */
   app.get("/pecas/:id/revisoes/:revisao", async (c) => {
     const pecaId = id(c);
@@ -327,7 +369,7 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
       const [prazo] = b.prazoId ? await tx.select().from(prazos).where(eq(prazos.id, b.prazoId)) : [];
       const montado = await montarPedidoDePeca(db, tx, { organizationId: c.get("orgId"), nomeDoEscritorio: c.get("orgNome"), quem: { id: c.get("userId"), nome: c.get("userNome") }, processo: p, prazo: prazo ?? null, tipo, instrucoes: b.instrucoes });
       const qualificar = await paraQualificar(tx, p.id);
-      const valores = { tipo: tipo.id, titulo: montado.titulo, instrucoes: b.instrucoes, texto: "", textoGerado: null, procedencia: null, situacao: "rascunho" as const, criadaPor: c.get("userId"), revisadaPor: null, revisadaEm: null, modelos: montado.modelos, conferencia: null, estrategia: b.estrategia ?? null, julgados: [] };
+      const valores = { tipo: tipo.id, titulo: montado.titulo, instrucoes: b.instrucoes, texto: "", textoGerado: null, procedencia: null, situacao: "rascunho" as const, criadaPor: c.get("userId"), revisadaPor: null, revisadaEm: null, modelos: montado.modelos, conferencia: null, fundamentos: null, confirmacoes: [], estrategia: b.estrategia ?? null, julgados: [] };
       const pecaId = b.pecaId
         ? (await tx.update(pecas).set(valores).where(eq(pecas.id, b.pecaId)).returning({ id: pecas.id }))[0]?.id
         : (await tx.insert(pecas).values({ organizationId: c.get("orgId"), processoId: p.id, prazoId: prazo?.id ?? null, ...valores }).returning({ id: pecas.id }))[0]?.id;
@@ -367,12 +409,16 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
    * que a pessoa leu. Com `ajuste`, o texto veio de um ajuste da IA aplicado: as
    * citações são conferidas de novo, como ao fim de gerar. A edição à mão não
    * confere: a verificação caduca até alguém verificar.
+   *
+   * O portão da revisão: o DOCX sai sempre, mas a revisão só passa com cada
+   * citação "não verificada" do texto confirmada pelo advogado, uma a uma. Texto
+   * com citação e verificação velha pede a verificação antes.
    */
   app.put("/pecas/:id", async (c) => {
     const pecaId = id(c);
     const { ajuste, ...b } = await corpo(c, z.object({ texto: z.string().max(400_000).optional(), titulo: z.string().trim().min(2).max(300).optional(), situacao: z.enum(["rascunho", "revisada"]).optional(), ajuste: z.literal(true).optional() }));
     const r = await tenant(c, deps, async (tx) => {
-      const [atual] = await tx.select({ texto: pecas.texto, situacao: pecas.situacao, textoGerado: pecas.textoGerado, procedencia: pecas.procedencia }).from(pecas).where(eq(pecas.id, pecaId));
+      const [atual] = await tx.select({ texto: pecas.texto, situacao: pecas.situacao, textoGerado: pecas.textoGerado, procedencia: pecas.procedencia, verificacao: pecas.verificacao, confirmacoes: pecas.confirmacoes }).from(pecas).where(eq(pecas.id, pecaId));
       if (!atual) return null;
       const valores: Partial<typeof pecas.$inferInsert> = { ...b };
       const textoMudou = b.texto !== undefined && b.texto !== atual.texto;
@@ -380,14 +426,15 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
       if (b.situacao === "revisada") {
         // O registro de revisão é de advogado: quem não tem OAB no perfil não assina a revisão.
         if (!(await pessoasDoEscritorio(db, tx, c.get("orgId"))).get(c.get("userId"))?.oab) falha(403, "sem_oab", "Só advogado com OAB cadastrada no perfil registra a revisão da peça.");
+        const textoFinal = b.texto ?? atual.texto;
+        const confirmadas = portaoDaRevisao(textoFinal, atual.verificacao, atual.confirmacoes);
         const agora = new Date();
         Object.assign(valores, { revisadaPor: c.get("userId"), revisadaEm: agora });
-        const textoFinal = b.texto ?? atual.texto;
         const [linha] = await tx
           .insert(revisoesDePeca)
-          .values({ organizationId: c.get("orgId"), pecaId, textoGerado: atual.textoGerado, procedencia: atual.procedencia, textoFinal, revisadaPor: c.get("userId"), revisadaEm: agora })
+          .values({ organizationId: c.get("orgId"), pecaId, textoGerado: atual.textoGerado, procedencia: atual.procedencia, textoFinal, confirmacoes: confirmadas, revisadaPor: c.get("userId"), revisadaEm: agora })
           .returning({ id: revisoesDePeca.id });
-        revisao = { revisaoId: linha!.id, geradaPorIa: atual.textoGerado !== null, ...mudancaNaRevisao(atual.textoGerado, textoFinal) };
+        revisao = { revisaoId: linha!.id, geradaPorIa: atual.textoGerado !== null, ...mudancaNaRevisao(atual.textoGerado, textoFinal), ...(confirmadas.length ? { citacoesConfirmadas: confirmadas.length } : {}) };
       } else if (b.situacao === "rascunho" || (textoMudou && atual.situacao === "revisada")) Object.assign(valores, { situacao: "rascunho", revisadaPor: null, revisadaEm: null });
       await tx.update(pecas).set(valores).where(eq(pecas.id, pecaId));
       return { situacao: valores.situacao ?? atual.situacao, revisao };
@@ -417,6 +464,21 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
       },
     });
   });
+}
+
+/**
+ * O portão da revisão (decisão de 06/12/2026): cada citação "não verificada" do
+ * texto a revisar precisa da confirmação do advogado. Texto com citação e sem
+ * verificação atual não passa: não dá para saber o selo. Devolve as
+ * confirmações que valem para esta revisão, para o registro.
+ */
+function portaoDaRevisao(texto: string, verificacao: VerificacaoDaPeca | null, confirmacoes: readonly ConfirmacaoDeCitacao[]): ConfirmacaoDeCitacao[] {
+  if (!extrairCitacoes(semMarcasDaLei(texto)).length) return [];
+  if (!verificacao || verificacao.hashDoTexto !== hashDoTexto(texto)) falha(409, "verificacao_desatualizada", "O texto mudou depois da verificação das citações. Verifique as citações antes de marcar como revisada.");
+  const lista = citacoesAConfirmar(verificacao.citacoes, confirmacoes);
+  const faltam = lista.filter((x) => !x.confirmacao).length;
+  if (faltam) falha(409, "citacoes_a_confirmar", `Confirme, uma a uma, as citações não verificadas antes de marcar como revisada. ${faltam === 1 ? "Falta 1." : `Faltam ${faltam}.`}`);
+  return lista.map((x) => x.confirmacao!);
 }
 
 /** Parágrafos da peça, sem diferença de espaços. */
