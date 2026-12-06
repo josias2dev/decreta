@@ -80,7 +80,7 @@ const ALIAS: Record<MetodoIa, keyof ModelosDoGateway> = {
   "observar-prazo": "juridico",
   "estrategia-peca": "autos",
   "ligar-fatos": "autos",
-  "ligar-fundamentos": "juridico",
+  "ligar-fundamentos": "autos",
   "ajustar-peca": "documentos",
   "papel-do-julgado": "juridico",
   "campo-texto": "juridico",
@@ -94,9 +94,8 @@ const ALIAS: Record<MetodoIa, keyof ModelosDoGateway> = {
  * leitura da peça contrária, como o briefing do prazo (o mesmo tipo de leitura);
  * a conferência de uma citação (o trecho sustenta a afirmação?), como a jurisprudência;
  * a leitura em observação de um candidato, como a sugestão de prazo. Na peça: a
- * estratégia e a ligação dos fatos leem os autos como o resumo, o ajuste é redação
- * de peça, e o papel de um julgado na tese e a ligação dos fundamentos à lei e aos
- * julgados são jurisprudência. O texto de um campo
+ * estratégia e a ligação dos fatos e dos fundamentos leem texto longo como o resumo,
+ * o ajuste é redação de peça, e o papel de um julgado na tese é jurisprudência. O texto de um campo
  * lê como o briefing do prazo, e a base legal é jurisprudência.
  */
 const NO_GATEWAY: Partial<Record<MetodoIa, MetodoIa>> = {
@@ -107,7 +106,7 @@ const NO_GATEWAY: Partial<Record<MetodoIa, MetodoIa>> = {
   "observar-prazo": "sugerir-prazo",
   "estrategia-peca": "resumo-autos",
   "ligar-fatos": "resumo-autos",
-  "ligar-fundamentos": "jurisprudencia",
+  "ligar-fundamentos": "resumo-autos",
   "ajustar-peca": "gerar-documento",
   "papel-do-julgado": "jurisprudencia",
   "campo-texto": "briefing-prazo",

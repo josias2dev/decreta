@@ -61,6 +61,12 @@ describe("a auditoria dos fundamentos", () => {
     expect(r.texto).toBe(`${comMarca} [CONFERIR O FUNDAMENTO: resumo da tese]`);
   });
 
+  test("a marca entra depois das marcas que já seguem a frase: a da conferência dos fatos continua colada a ela", () => {
+    const texto = "O dano moral é presumido no atraso de voo. [A COMPROVAR: sem fonte nos autos]\n\nFim.";
+    const r = conferirFundamentos({ texto, fontes, listados: [listado("O dano moral é presumido no atraso de voo.", null, null)], ehLiteral: literal, vereditos: new Map() });
+    expect(r.texto).toBe("O dano moral é presumido no atraso de voo. [A COMPROVAR: sem fonte nos autos] [CONFERIR O FUNDAMENTO: resumo da tese]\n\nFim.");
+  });
+
   test("o resumo da marca não leva citação, data, valor nem colchete", () => {
     const r = conferirFundamentos({ texto: TEXTO, fontes, listados: [listado(PRESUMIDO, null, null, "dano [moral] do art. 186 do CC, de R$ 800,00 em 10/09/2026\nsem prova")], ehLiteral: literal, vereditos: new Map() });
     const [m] = marcasDeFundamento(r.texto);

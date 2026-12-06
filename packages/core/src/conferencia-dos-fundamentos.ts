@@ -126,6 +126,12 @@ function fimDaFrase(texto: string, posicao: number): number {
   return m ? posicao + m.index + m[0].length : posicao + linha.trimEnd().length;
 }
 
+/** Depois das marcas de outras conferências que já seguem a frase: a [A COMPROVAR] continua colada à frase dela. */
+function depoisDasMarcas(texto: string, posicao: number): number {
+  const m = /^(?:[^\S\n]*\[(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI)[^\]\n]*\])*/.exec(texto.slice(posicao));
+  return posicao + (m?.[0].length ?? 0);
+}
+
 /** O resumo vai dentro da marca: sem colchete, quebra, citação, data nem valor, que virariam pendência de outra conferência. */
 function resumoDaMarca(resumo: string): string {
   let r = resumo.replace(/[[\]\r\n]/g, " ");
@@ -198,7 +204,7 @@ export function conferirFundamentos(e: EntradaDaAuditoria & { vereditos: Readonl
   const fundamentos: FundamentoDaPeca[] = checar(e).map((c) => {
     const base = { afirmacao: c.afirmacao, resumo: c.resumo, chave: c.chave, rotulo: c.fonte?.rotulo ?? null };
     const aConferir = (motivo: string): FundamentoDaPeca => {
-      marcas.push({ posicao: fimDaFrase(e.texto, c.fim), resumo: c.resumo });
+      marcas.push({ posicao: depoisDasMarcas(e.texto, fimDaFrase(e.texto, c.fim)), resumo: c.resumo });
       return { ...base, situacao: "a_conferir", trecho: null, motivo };
     };
     if (c.problema) return aConferir(c.problema);
@@ -214,7 +220,7 @@ export function conferirFundamentos(e: EntradaDaAuditoria & { vereditos: Readonl
   let texto = e.texto;
   const unicas = [...new Map(marcas.map((m) => [m.posicao, m])).values()].sort((a, b) => b.posicao - a.posicao);
   for (const m of unicas) {
-    if (/^(?:\s*\[(?!CONFERIR O FUNDAMENTO)[^\]\n]*\])*\s*\[CONFERIR O FUNDAMENTO/.test(texto.slice(m.posicao))) continue;
+    if (/^\s*\[CONFERIR O FUNDAMENTO/.test(texto.slice(m.posicao))) continue;
     texto = `${texto.slice(0, m.posicao)} [CONFERIR O FUNDAMENTO: ${m.resumo}]${texto.slice(m.posicao)}`;
   }
   const conta = (s: SituacaoDoFundamento) => fundamentos.filter((f) => f.situacao === s).length;

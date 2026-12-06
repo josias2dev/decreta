@@ -130,6 +130,24 @@ describe.skipIf(!hasTestDatabase)("a auditoria dos fundamentos e o estado confer
     expect((await peca(pecaId)).fundamentos.fundamentos.map((f: any) => f.motivo)).toEqual(["O trecho citado não está no texto de art. 14 do CDC.", "A IA apontou uma fonte que a peça não recuperou."]);
   });
 
+  test("conferir de novo não acrescenta marca nem aponta a marca da auditoria como fato sem fonte", async () => {
+    const NOS_FATOS = "A ré, como fornecedora, responde objetivamente pelos danos do serviço prestado ao autor.";
+    const pecaId = await gerar(["# Contestação", "## Dos fatos", NOS_FATOS, "O autor nada provou sobre o atraso.", "## Do direito", "Requer a improcedência."].join("\n\n"));
+    ia.respostas["ligar-fundamentos"] = { afirmacoes: [{ afirmacao: NOS_FATOS, resumo: "responsabilidade objetiva da ré pelo serviço", chave: null, trecho: null }] };
+    // A frase está ligada às instruções: na seção de fatos, a marca da auditoria fica sozinha depois dela.
+    ia.respostas["ligar-fatos"] = { fatos: [{ afirmacao: NOS_FATOS, fonte: "I", trecho: "o fornecedor responde pela reparação dos danos", falta: null }] };
+    const uma = await conferir(pecaId);
+    expect(uma.texto).toContain(`${NOS_FATOS} [CONFERIR O FUNDAMENTO: responsabilidade objetiva da ré pelo serviço]\n`);
+    const duas = await conferir(pecaId);
+    expect(duas.texto).toBe(uma.texto);
+    // Com a frase sem fonte, a marca dos fatos vem antes, colada à frase.
+    const outra = await gerar(["# Contestação", "## Dos fatos", NOS_FATOS, "## Do direito", "Requer a improcedência."].join("\n\n"));
+    ia.respostas["ligar-fatos"] = { fatos: [] };
+    const tres = await conferir(outra);
+    expect(tres.texto).toContain(`${NOS_FATOS} [A COMPROVAR: sem fonte nos autos] [CONFERIR O FUNDAMENTO: responsabilidade objetiva da ré pelo serviço]\n`);
+    expect((await conferir(outra)).texto).toBe(tres.texto);
+  });
+
   test("editar a peça faz as três conferências caducarem juntas", async () => {
     const pecaId = await gerar(["# Contestação", "## Do direito", RESPONDE].join("\n\n"));
     ia.respostas["ligar-fatos"] = { fatos: [] };

@@ -6,7 +6,7 @@
  * assistida dos fundamentos liga cada afirmação jurídica à lei ou ao julgado que
  * a peça citou ou recuperou. O resultado fica guardado na peça.
  */
-import { aSustentar, conferirFatos, conferirFundamentos, diaDoInstante, extrairCitacoes, formatarDia, type FatoListado, type FonteDoFundamento, type FundamentoListado, type VereditoDaSustentacao } from "@decreta/core";
+import { aSustentar, conferirFatos, conferirFundamentos, diaDoInstante, marcasDeFundamento, extrairCitacoes, formatarDia, type FatoListado, type FonteDoFundamento, type FundamentoListado, type VereditoDaSustentacao } from "@decreta/core";
 import { acervoDocumentos, clientes, documentos, modelos, movimentacoes, organization, pecas, prazos, processos, publicacoes, withTenant, type ConferenciaDaPeca, type Database, type FundamentosDaPeca, type Tx } from "@decreta/db";
 import { colherChamadas, conferirSustentacao, ligarFatosDaPeca, listarFundamentosDaPeca, tipoDePeca, type ChamadaDaIa, type FonteParaIa, type Ia, type ModeloParaIa } from "@decreta/ia";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -179,8 +179,10 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
   // A lista dos fundamentos sai junto com a dos fatos: as duas leem o texto como está.
   const chamadasDosFundamentos: ChamadaDaIa[] = [];
   const temTexto = !semLigacao && !!peca.texto.trim();
-  const fontesDosFund = temTexto ? await fontesDosFundamentos(deps.db, { peca, instrucoes: [peca.instrucoes, lido.prazo?.tipo].filter(Boolean).join("\n"), fundamentoDoPrazo: lido.prazo?.fundamento ?? null, modelos: lido.modelos }, deps.log) : [];
-  const listadosDosFund = temTexto ? colherChamadas(chamadasDosFundamentos, () => listarFundamentosDaPeca(deps.ia!, { texto: peca.texto, fontes: fontesDosFund }, signal)) : null;
+  // Falha ao juntar as fontes não derruba a conferência dos fatos: a auditoria sai como falha da IA.
+  const fontesDosFund = temTexto ? fontesDosFundamentos(deps.db, { peca, instrucoes: [peca.instrucoes, lido.prazo?.tipo].filter(Boolean).join("\n"), fundamentoDoPrazo: lido.prazo?.fundamento ?? null, modelos: lido.modelos }, deps.log) : Promise.resolve([]);
+  fontesDosFund.catch(() => {});
+  const listadosDosFund = temTexto ? fontesDosFund.then((fontes) => colherChamadas(chamadasDosFundamentos, () => listarFundamentosDaPeca(deps.ia!, { texto: peca.texto, fontes }, signal))) : null;
   // Sem rejeição solta enquanto os fatos rodam: o erro é lido na auditoria.
   listadosDosFund?.catch(() => {});
   if (temTexto) {
@@ -192,10 +194,15 @@ export async function conferirFatosDaPeca(deps: DepsDosFatos, organizationId: st
     }
   }
 
-  const r = conferirFatos({ texto: peca.texto, fontes: lido.fontes, listados, eventos: lido.eventos, citacoesAceitas: lido.aceitas });
+  // A marca da auditoria de outra rodada não é frase de fato: vai à conferência dos fatos como uma marca que ela já conhece, e volta depois.
+  const marcas = marcasDeFundamento(peca.texto);
+  let mascarado = peca.texto;
+  for (const [i, m] of [...marcas.entries()].reverse()) mascarado = `${mascarado.slice(0, m.inicio)}[COMPLETAR: §${i}§]${mascarado.slice(m.fim)}`;
+  const conferidos = conferirFatos({ texto: mascarado, fontes: lido.fontes, listados, eventos: lido.eventos, citacoesAceitas: lido.aceitas });
+  const r = { ...conferidos, texto: conferidos.texto.replace(/\[COMPLETAR: §(\d+)§\]/g, (_, i: string) => marcas[Number(i)]!.trecho) };
   const auditada = await auditarFundamentos(
     deps,
-    { pecaId, texto: r.texto, listados: listadosDosFund, fontes: fontesDosFund, chamadas: chamadasDosFundamentos, semLigacao: lido.recusou ? "cliente_sem_ia" : deps.ia ? null : "ia_desligada" },
+    { pecaId, texto: r.texto, listados: listadosDosFund, fontes: await fontesDosFund.catch(() => []), chamadas: chamadasDosFundamentos, semLigacao: lido.recusou ? "cliente_sem_ia" : deps.ia ? null : "ia_desligada" },
     signal,
   );
   const em = new Date().toISOString();
