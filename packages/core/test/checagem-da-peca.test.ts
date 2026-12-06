@@ -5,7 +5,7 @@
  * "jurisprudência consolidada" sem julgado do Projuris.
  */
 import { describe, expect, test } from "bun:test";
-import { checarPeca, forcaSemBase, fraseAntesDaMarca } from "../src/checagem-da-peca.ts";
+import { checarPeca, forcaSemBase, fraseAntesDaMarca, marcarLeiSemFonte, semMarcasDaLei } from "../src/checagem-da-peca.ts";
 import { extrairCitacoes } from "../src/citacoes.ts";
 
 const tipos = (texto: string) => checarPeca(texto).map((p) => p.tipo);
@@ -217,6 +217,63 @@ describe("artigo de lei que a verificação não confirmou", () => {
   test("sem verificação, ou na demonstração (que só confere no acervo guardado), não conta", () => {
     expect(checarPeca(TEXTO).some((p) => p.tipo === "artigo_nao_verificado")).toBe(false);
     expect(checarPeca(TEXTO, { citacoes, demonstracao: true }).some((p) => p.tipo === "artigo_nao_verificado")).toBe(false);
+  });
+});
+
+describe("lei que não veio da base de leis", () => {
+  const TEXTO = "Aplica-se o art. 14 do CDC. O art. 9.999 do CPC nada diz.";
+  const permitidas = new Set(["dispositivo:CDC:art14"]);
+
+  test("o artigo fora da lista recebe a marca logo depois da citação; o da lista fica como está", () => {
+    expect(marcarLeiSemFonte(TEXTO, permitidas)).toBe("Aplica-se o art. 14 do CDC. O art. 9.999 do CPC [CONFERIR A LEI: art. 9.999 do CPC] nada diz.");
+  });
+
+  test("marcar de novo não marca duas vezes, nem a citação de dentro da marca", () => {
+    const marcado = marcarLeiSemFonte(TEXTO, permitidas);
+    expect(marcarLeiSemFonte(marcado, permitidas)).toBe(marcado);
+  });
+
+  test("a citação que quebra a linha sai numa linha só dentro da marca", () => {
+    expect(marcarLeiSemFonte("Nos termos do art. 9.999\ndo CPC.", new Set())).toBe("Nos termos do art. 9.999\ndo CPC [CONFERIR A LEI: art. 9.999 do CPC].");
+  });
+
+  test("a súmula e o julgado não são lei: ficam com a conferência deles", () => {
+    expect(marcarLeiSemFonte("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.", new Set())).toBe("Ver a Súmula 297 do STJ e o REsp 1.737.412/SE.");
+  });
+
+  test("sem as marcas, cada citação continua no mesmo lugar e aparece uma vez só", () => {
+    const marcado = marcarLeiSemFonte(TEXTO, permitidas);
+    const limpo = semMarcasDaLei(marcado);
+    expect(limpo.length).toBe(marcado.length);
+    expect(extrairCitacoes(limpo).map((c) => [c.trecho, marcado.slice(c.inicio, c.inicio + c.trecho.length)])).toEqual([
+      ["art. 14 do CDC", "art. 14 do CDC"],
+      ["art. 9.999 do CPC", "art. 9.999 do CPC"],
+    ]);
+  });
+
+  test("a marca é pendência, também na demonstração; o artigo marcado não conta duas vezes", () => {
+    const marcado = marcarLeiSemFonte(TEXTO, permitidas);
+    const citacoes = extrairCitacoes(semMarcasDaLei(marcado)).map((c) => ({ chave: c.chave, selo: "nao_verificada" as const, motivo: "Não existe." }));
+    for (const demonstracao of [false, true]) {
+      const pontos = checarPeca(marcado, { citacoes, demonstracao }).filter((p) => p.tipo === "lei_sem_fonte" || p.tipo === "artigo_nao_verificado" || p.tipo === "colchete");
+      expect(pontos.map((p) => [p.tipo, p.trecho])).toEqual(
+        demonstracao
+          ? [["lei_sem_fonte", "[CONFERIR A LEI: art. 9.999 do CPC]"]]
+          : [
+              ["artigo_nao_verificado", "art. 14 do CDC"],
+              ["lei_sem_fonte", "[CONFERIR A LEI: art. 9.999 do CPC]"],
+            ],
+      );
+    }
+    const [ponto] = checarPeca(marcado).filter((p) => p.tipo === "lei_sem_fonte");
+    expect(ponto!.mensagem).toBe("Lei a conferir: art. 9.999 do CPC. Não veio da base de leis do Decreta.");
+    expect(marcado.slice(ponto!.inicio, ponto!.fim)).toBe("[CONFERIR A LEI: art. 9.999 do CPC]");
+  });
+
+  test("a marca que a IA escreveu, sem número, também é pendência", () => {
+    expect(checarPeca("A ré responde pelo defeito [CONFERIR A LEI: responsabilidade do fornecedor].").map((p) => [p.tipo, p.mensagem])).toEqual([
+      ["lei_sem_fonte", "Lei a conferir: responsabilidade do fornecedor. Não veio da base de leis do Decreta."],
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@
  * pela chave não digita o número do artigo. Tudo local: nenhuma fonte externa é
  * chamada daqui, nem na demonstração.
  */
-import { hojeEm } from "@decreta/core";
+import { hojeEm, type Rito } from "@decreta/core";
 import { acervoDispositivos, type Database } from "@decreta/db";
 import { and, asc, desc, eq, isNull, lte, or, sql, gte } from "drizzle-orm";
 import { consultaDeTexto } from "./modelos.ts";
@@ -61,6 +61,18 @@ export async function buscarNasLeis(db: Database, filtro: { termos: string; sigl
     .orderBy(asc(acervoDispositivos.revogado), desc(sql`ts_rank(${vetorDasLeis}, ${consulta})`), asc(acervoDispositivos.chave))
     .limit(filtro.limite ?? LIMITE);
   return linhas.map(dispositivoDaLei);
+}
+
+/** Onde a base legal de cada rito procura, nesta ordem: o CPC vale de forma supletiva no trabalho e no juizado. */
+const LEIS_DO_RITO: Record<Rito, readonly string[]> = { cpc: ["CPC"], clt: ["CLT", "CPC"], jec: ["LEI-9099-1995", "CPC"] };
+/** Quantos dispositivos de cada lei do rito vão à IA da base legal. */
+const CANDIDATOS_POR_LEI = 4;
+
+/** Os dispositivos em vigor que podem ser a base legal do ato, nas leis do rito. A IA escolhe entre eles; sem nenhum, ela nem é chamada. */
+export async function candidatosABaseLegal(db: Database, tipo: string, rito: Rito): Promise<DispositivoDaLei[]> {
+  const saida: DispositivoDaLei[] = [];
+  for (const sigla of LEIS_DO_RITO[rito]) saida.push(...(await buscarNasLeis(db, { termos: tipo, sigla, limite: CANDIDATOS_POR_LEI })).filter((d) => !d.revogado));
+  return saida;
 }
 
 /**

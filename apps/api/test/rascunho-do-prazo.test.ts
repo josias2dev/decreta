@@ -90,6 +90,17 @@ describe.skipIf(!hasTestDatabase)("rascunho pronto quando o prazo é confirmado"
     expect(registro?.detalhes).toEqual({ pecaId, prazoId, tipo: "manifestacao-laudo" });
   });
 
+  test("o artigo que a IA escreveu fora da lei recuperada sai marcado no rascunho, como na peça gerada na tela", async () => {
+    const prazoId = await prazoSugerido("Contrarrazões de apelação");
+    await call(`/prazos/${prazoId}/confirmar`, { method: "POST" });
+    ia.respostas["gerar-documento"] = `${GERADO}\n\nNos termos do art. 9.999 do CPC.`;
+    const r = await rascunhoDoPrazo(deps(), orgId, prazoId);
+    if (r.situacao !== "pronto") throw new Error(r.situacao);
+    const peca = await json(call(`/pecas/${r.pecaId}`));
+    expect(peca.texto).toBe(`${GERADO}\n\nNos termos do art. 9.999 do CPC [CONFERIR A LEI: art. 9.999 do CPC].`);
+    expect(JSON.stringify(ia.pedidos["gerar-documento"])).toContain("Lei recuperada");
+  });
+
   test("o rascunho escrito sozinho também guarda de onde veio", async () => {
     const prazoId = await prazoSugerido("Réplica");
     await call(`/prazos/${prazoId}/confirmar`, { method: "POST" });

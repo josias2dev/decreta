@@ -1,7 +1,7 @@
-import { aplicarTrocas, checarPeca, conferirEstrategia, extrairCitacoes, type EstrategiaBruta, type EstrategiaDaPeca } from "@decreta/core";
+import { aplicarTrocas, checarPeca, conferirEstrategia, extrairCitacoes, marcarLeiSemFonte, type EstrategiaBruta, type EstrategiaDaPeca } from "@decreta/core";
 import { acervoDocumentos, analises, documentos, modelos, pecas, prazos, processos, revisoesDePeca, withTenant } from "@decreta/db";
 import { MIME_DOCX, nomeDoArquivo } from "@decreta/documentos";
-import { ajustarPeca, CATALOGO, colherChamadas, GRUPOS_DE_PECA, gerarPeca, IaRecusou, impressao, pecaParaPrazo, proporEstrategia, RODAPE_IA, tipoDePeca, type ChamadaDaIa, type Ia } from "@decreta/ia";
+import { ajustarPeca, CATALOGO, colherChamadas, GRUPOS_DE_PECA, gerarPeca, IaRecusou, impressao, leiPermitidaNoPedido, pecaParaPrazo, proporEstrategia, RODAPE_IA, tipoDePeca, type ChamadaDaIa, type Ia } from "@decreta/ia";
 import { procedenciaDe } from "../servicos/procedencia.ts";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -14,6 +14,7 @@ import { calculosParaPeca } from "../servicos/calculos.ts";
 import { ClienteSemIa, contextoParaIa, semIa } from "../servicos/contexto.ts";
 import { conferirFatosDaPeca, fontesDaPeca, TextoMudou } from "../servicos/fatos-da-peca.ts";
 import { buscarJulgados, ForaDoAcervo, marcaDaTese, montarJulgados } from "../servicos/julgados-da-peca.ts";
+import { leiParaPeca } from "../servicos/lei-da-peca.ts";
 import { modelosParaPeca } from "../servicos/modelos.ts";
 import { montarPedidoDePeca, sobreOCaso, verificarPeca, verificarPecaSemFalhar } from "../servicos/pecas.ts";
 import { pessoasDoEscritorio } from "../servicos/pessoas.ts";
@@ -210,22 +211,28 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     const pecaId = id(c);
     const b = await corpo(c, z.object({ pedido: z.string().trim().min(3).max(2000), base: z.string().max(400_000).optional(), anteriores: z.array(z.string().max(2000)).max(10).default([]) }));
     const lido = await tenant(c, deps, async (tx) => {
-      const [p] = await tx.select({ texto: pecas.texto, processoId: pecas.processoId }).from(pecas).where(eq(pecas.id, pecaId));
+      const [p] = await tx.select({ texto: pecas.texto, processoId: pecas.processoId, tipo: pecas.tipo, instrucoes: pecas.instrucoes }).from(pecas).where(eq(pecas.id, pecaId));
       if (!p) falha(404, "nao_encontrado");
       const ctx = await contextoParaIa(tx, p.processoId, { documentos: true });
-      return { texto: p.texto, contexto: ctx?.texto ?? "", qualificar: await paraQualificar(tx, p.processoId) };
+      return { texto: p.texto, tipo: tipoDePeca(p.tipo) ?? tipoDePeca("outro")!, instrucoes: p.instrucoes, contexto: ctx?.texto ?? "", qualificar: await paraQualificar(tx, p.processoId) };
     });
     const qualificacao = await qualificacaoDasPartes({ fetch: deps.captura.fetch, log: deps.log }, lido.qualificar, c.get("demonstracao"));
     const base = b.base ?? lido.texto;
+    // A lei do ajuste vem da base de leis, pelo que o advogado pede agora.
+    const leis = await leiParaPeca(db, { tipo: lido.tipo, instrucoes: b.pedido }, deps.log);
     let proposta: Awaited<ReturnType<typeof ajustarPeca>>;
     try {
-      proposta = await ajustarPeca(ia, { pedido: b.pedido, anteriores: b.anteriores, texto: base, contextoDoProcesso: lido.contexto, qualificacao }, c.req.raw.signal);
+      proposta = await ajustarPeca(ia, { pedido: b.pedido, anteriores: b.anteriores, texto: base, contextoDoProcesso: lido.contexto, qualificacao, leis }, c.req.raw.signal);
     } catch (err) {
       if (err instanceof IaRecusou) return c.json({ texto: null, resumo: null, naoAplicadas: [], avisos: [], recusa: err.motivo });
       deps.log("o ajuste da peça falhou", { pecaId, error: err instanceof Error ? err.message : String(err) });
       falha(503, "ia_falhou", "A IA não respondeu agora. Tente de novo em instantes.");
     }
-    const { texto, naoAplicadas } = aplicarTrocas(base, proposta.trocas);
+    const aplicado = aplicarTrocas(base, proposta.trocas);
+    const { naoAplicadas } = aplicado;
+    // O artigo novo fora da lei recuperada, dos autos e do pedido sai marcado na proposta. O que já estava no texto fica como está.
+    const permitidas = leiPermitidaNoPedido({ tipo: lido.tipo, instrucoes: `${lido.instrucoes}\n${b.pedido}`, contextoDoProcesso: `${lido.contexto}\n${base}`, leis });
+    const texto = marcarLeiSemFonte(aplicado.texto, permitidas);
     // A regra de ouro no ajuste: julgado novo que não está no acervo vem com aviso.
     const antes = new Set(extrairCitacoes(base).map((x) => x.chave));
     const novas = extrairCitacoes(texto).filter((x) => x.tipo !== "dispositivo" && !antes.has(x.chave));
@@ -329,8 +336,10 @@ export function rotasDasPecas(app: Hono<Ambiente>, deps: DepsDasRotas) {
     });
     // A Receita é consultada fora da transação: pode levar alguns segundos.
     const qualificacao = await qualificacaoDasPartes({ fetch: deps.captura.fetch, log: deps.log }, preparado.qualificar, c.get("demonstracao"));
+    // Antes de escrever, a lei: o servidor busca na base de leis, e a IA cita só o que veio.
+    const leis = await leiParaPeca(db, { tipo, instrucoes: b.instrucoes, estrategia: b.estrategia ?? null, modelos: preparado.pedido.modelos }, deps.log);
     await registrar(db, { organizationId: c.get("orgId"), userId: c.get("userId"), nome: c.get("userNome"), acao: "peca.gerada", detalhes: { pecaId: preparado.pecaId, tipo: tipo.id }, ip: ip(c) }, deps.log);
-    return transmitirPeca(c, deps, ia, preparado.pecaId, { ...preparado.pedido, qualificacao, estrategia: b.estrategia ?? null });
+    return transmitirPeca(c, deps, ia, preparado.pecaId, { ...preparado.pedido, qualificacao, estrategia: b.estrategia ?? null, leis });
   });
 
   /** Peça escrita à mão, sem a IA: guarda o texto e devolve o id. */
@@ -466,6 +475,11 @@ function transmitirPeca(c: C, deps: DepsDasRotas, ia: Ia, pecaId: string, pedido
         texto += aviso;
         controller.enqueue(encoder.encode(aviso));
       } finally {
+        // O artigo fora da lei recuperada, dos autos e das instruções ganha a marca no texto gravado. A tela já recebeu o
+        // texto aos pedaços; o final, com a marca, ela lê da peça, como lê o da conferência dos fatos.
+        const permitidas = leiPermitidaNoPedido(pedido);
+        texto = marcarLeiSemFonte(texto, permitidas);
+        daIa = marcarLeiSemFonte(daIa, permitidas);
         await gravar(true);
         // A peça nasce verificada: o texto só termina de chegar depois do selo de cada citação. Fonte externa
         // lenta não segura a tela: passado o limite, a verificação termina e grava sozinha, depois de fechar.

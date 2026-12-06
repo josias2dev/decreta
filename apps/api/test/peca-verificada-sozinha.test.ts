@@ -104,7 +104,8 @@ describe.skipIf(!hasTestDatabase)("a peça é verificada sozinha", () => {
   test("a peça gerada já volta com o selo de cada citação, sem apertar Verificar", async () => {
     pecaId = await gerar(GERADA);
     const peca = await json(call(`/pecas/${pecaId}`));
-    expect(peca.texto).toBe(GERADA);
+    // A base de leis deste teste está vazia: os dois artigos saem com a marca de conferir a lei (fase 5), e cada um conta uma vez só na verificação.
+    expect(peca.texto).toBe(GERADA.replace("art. 927, § 5º, do CPC", "$& [CONFERIR A LEI: art. 927, § 5º, do CPC]").replace("art. 9.999 do CPC", "$& [CONFERIR A LEI: art. 9.999 do CPC]"));
     expect(peca.verificacao).toMatchObject({ atual: true, resumo: { verificadas: 1, comRessalva: 0, naoVerificadas: 1 } });
     expect(selos(peca)).toEqual([
       ["art. 927, § 5º, do CPC", "verificada"],

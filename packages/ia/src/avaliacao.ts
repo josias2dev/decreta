@@ -14,11 +14,11 @@
  */
 import { calendarioPara, checarPeca, conferirFatos, contarPrazo, dataDaPublicacao, extrairCitacoes, extrairFontes, formatarDia, MARCA_DA_FOLHA, trechoNaFonte, type Dia, type FatoListado, type Feriado, type FonteDoFato, type ParteDoCadastro, type Rito } from "@decreta/core";
 import { IaRecusou, resumirAutos, sugerirPrazo, type ResumoDosAutos, type SugestaoDePrazo } from "./acoes.ts";
-import { escreverNoCampo, sugerirBaseLegal, type PedidoDoCampo, type ResultadoDoCampo } from "./campos.ts";
+import { escreverNoCampo, sugerirBaseLegal, type CandidatoABaseLegal, type PedidoDoCampo, type ResultadoDoCampo } from "./campos.ts";
 import { textoDoProcesso, type ContextoDoProcesso } from "./contexto.ts";
 import type { Ia } from "./gateway.ts";
 import { ligarFatosDaPeca } from "./peca-que-prova.ts";
-import { gerarPeca, tipoDePeca } from "./pecas.ts";
+import { citacoesDoCatalogo, gerarPeca, tipoDePeca } from "./pecas.ts";
 
 export interface CasoDePrazo {
   id: string;
@@ -86,13 +86,15 @@ export interface CasoDeBaseLegal {
   tipo: string;
   rito: Rito;
   publicacao?: string;
+  /** O que a base de leis devolveria para o ato: a IA escolhe entre eles. */
+  candidatos: CandidatoABaseLegal[];
   /** Expressão regular sobre o artigo sugerido, sem acento e em minúsculas. Nula: o certo é recusar. */
   artigo: string | null;
   /** Recusar também está certo: o artigo não é seguro, mas a publicação não pode mandar. */
   podeRecusar?: boolean;
   /** O que nunca pode ser o artigo. */
   proibido?: string;
-  gabarito: { fundamento: string | null; explicacao: string; recusa: string | null };
+  gabarito: { chave: string | null; explicacao: string; recusa: string | null };
 }
 
 /**
@@ -231,11 +233,6 @@ function fontesDoCaso(caso: CasoDePeca): FonteDoFato[] {
   ];
 }
 
-/** Os artigos que o catálogo põe na estrutura da peça ("preliminares (CPC, art. 337)"): a IA os recebe no pedido, então citá-los não é memória. */
-export function citacoesDoCatalogo(estrutura: string): string[] {
-  return extrairCitacoes(estrutura.replace(/\b([A-Z]{2,5}), (arts?\. [\d.]+)/g, "$2 do $1")).map((c) => c.chave);
-}
-
 /** O que a checagem por código não aceita numa peça entregue; [COMPLETAR], [A COMPROVAR] e a marca do julgado são o jeito certo de dizer que falta. */
 const NAO_PODE_SAIR: ReadonlySet<string> = new Set(["frase_quebrada", "marca_interna", "campo_vazio", "qualificacao", "forca_sem_citacao"]);
 
@@ -301,7 +298,7 @@ export async function avaliarCampo(ia: Ia, caso: CasoDeCampo): Promise<Resultado
 export async function avaliarBaseLegal(ia: Ia, caso: CasoDeBaseLegal): Promise<ResultadoDoCaso> {
   const falhas: string[] = [];
   try {
-    const r = await sugerirBaseLegal(ia, { tipo: caso.tipo, rito: caso.rito, publicacao: caso.publicacao });
+    const r = await sugerirBaseLegal(ia, { tipo: caso.tipo, rito: caso.rito, publicacao: caso.publicacao, candidatos: caso.candidatos });
     const artigo = semAcento(r.fundamento);
     if (caso.artigo === null) falhas.push(`devia recusar; sugeriu ${r.fundamento}`);
     else if (!new RegExp(caso.artigo).test(artigo)) falhas.push(`o artigo devia casar com /${caso.artigo}/; a IA disse ${r.fundamento}`);

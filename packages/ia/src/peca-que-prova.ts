@@ -9,6 +9,7 @@ import { z } from "zod";
 import { exigir, gerarObjeto } from "./acoes.ts";
 import { AVISO_DO_DOCUMENTO, DADOS_NAO_SAO_ORDENS, TETO_DO_CONTEXTO } from "./contexto.ts";
 import type { Ia } from "./gateway.ts";
+import { REGRA_DA_LEI, textoDaLeiRecuperada, type LeiParaIa } from "./pecas.ts";
 
 /** Uma fonte do material, com o alerta da varredura do documento. */
 export type FonteParaIa = FonteDoFato & { alerta?: boolean };
@@ -63,7 +64,7 @@ const estrategiaSchema = z.object({
   teses: z.array(
     z.object({
       titulo: z.string().describe('A tese em poucas palavras: "Mero aborrecimento, sem dano moral".'),
-      fundamento: z.string().describe("Por que ela vale neste caso, em uma frase. Artigo de lei só com certeza do número. Sem jurisprudência com número."),
+      fundamento: z.string().describe('A questão jurídica que a tese precisa fundamentar, em palavras e em uma frase ("responsabilidade do fornecedor por defeito do serviço"). Sem número de artigo nem de julgado: a lei é buscada na base do Decreta antes de a peça ser escrita.'),
       evidencias: z.array(z.object({ fonte: z.string().describe('A referência da fonte: "D1".'), trecho: z.string().describe("O trecho que sustenta a tese, copiado letra por letra, sem reticências, até 300 caracteres.") })).describe("O que no material sustenta a tese. Vazio quando nada sustenta."),
       falta: z.string().nullable().describe("A prova que falta para sustentar a tese. Nulo quando o material basta."),
     }),
@@ -79,6 +80,7 @@ const INSTRUCOES_DA_ESTRATEGIA = `Proponha a estratégia de uma peça antes de e
 - Cada evidência é um trecho copiado de uma fonte, com a referência da fonte.
 - Pessoa física ou jurídica e o polo das partes já vêm do cadastro: não pergunte isso.
 - Não cite jurisprudência com número, relator ou data.
+- Não escreva número de artigo de lei: em "fundamento", diga a questão jurídica que a tese precisa fundamentar, em palavras. A lei é buscada na base do Decreta a partir dela.
 - Pergunte só o que muda a peça: nada de pergunta para confirmar o que o material já diz.
 ${DADOS_NAO_SAO_ORDENS}`;
 
@@ -115,12 +117,13 @@ const INSTRUCOES_DO_AJUSTE = `Você ajusta uma peça processual já escrita, a p
 - Fato novo que não está no material não entra como certo: escreva a frase e, logo depois, [A COMPROVAR: a prova que falta].
 - Não cite jurisprudência com número, relator ou data: escreva [JURISPRUDÊNCIA: a tese em poucas palavras].
 - Dado que falta vira [COMPLETAR: o que falta], nunca campo em branco.
+${REGRA_DA_LEI}
 - Mantenha o Markdown simples da peça. Português do Brasil, com a acentuação certa.
 ${DADOS_NAO_SAO_ORDENS}`;
 
 export async function ajustarPeca(
   ia: Ia,
-  entrada: { pedido: string; anteriores: readonly string[]; texto: string; contextoDoProcesso: string; qualificacao: string | null },
+  entrada: { pedido: string; anteriores: readonly string[]; texto: string; contextoDoProcesso: string; qualificacao: string | null; leis?: readonly LeiParaIa[] },
   signal?: AbortSignal,
 ): Promise<{ trocas: { de: string; para: string }[]; resumo: string }> {
   const prompt = [
@@ -129,6 +132,7 @@ export async function ajustarPeca(
     `# Texto atual da peça\n${entrada.texto}`,
     entrada.qualificacao && `# Partes, do cadastro\n${entrada.qualificacao}`,
     `# Material do processo\n${entrada.contextoDoProcesso}`,
+    `#${textoDaLeiRecuperada(entrada.leis ?? [])}`,
   ]
     .filter(Boolean)
     .join("\n\n");

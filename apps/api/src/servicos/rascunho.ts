@@ -4,7 +4,8 @@
  * Nada é enviado nem protocolado; o advogado abre, revisa e decide.
  */
 import { organization, pecas, prazos, processos, withTenant, type Database } from "@decreta/db";
-import { colherChamadas, gerarPeca, pecaParaPrazo, type ChamadaDaIa, type Ia } from "@decreta/ia";
+import { marcarLeiSemFonte } from "@decreta/core";
+import { colherChamadas, gerarPeca, leiPermitidaNoPedido, pecaParaPrazo, type ChamadaDaIa, type Ia } from "@decreta/ia";
 import { eq } from "drizzle-orm";
 import { registrar } from "../auditoria.ts";
 import { nivelNoEscritorio } from "./automacao.ts";
@@ -12,6 +13,7 @@ import { paraQualificar, qualificacaoDasPartes } from "./cadastros.ts";
 import { ehDemonstracao } from "./captura.ts";
 import { semIa } from "./contexto.ts";
 import { conferirFatosDaPeca } from "./fatos-da-peca.ts";
+import { leiParaPeca } from "./lei-da-peca.ts";
 import { montarPedidoDePeca, verificarPecaSemFalhar } from "./pecas.ts";
 import { procedenciaDe } from "./procedencia.ts";
 import { IaDesligada } from "./prazos.ts";
@@ -53,9 +55,14 @@ export async function rascunhoDoPrazo(deps: DepsDoRascunho, organizationId: stri
   // A Receita é consultada fora da transação: pode levar alguns segundos.
   const qualificacao = await qualificacaoDasPartes({ log: deps.log }, qualificar, false);
 
+  // Antes de escrever, a lei: a busca na base de leis é local.
+  const leis = await leiParaPeca(db, { tipo, instrucoes: "", modelos: montado.pedido.modelos }, deps.log);
+  const pedido = { ...montado.pedido, qualificacao, leis };
   const chamadas: ChamadaDaIa[] = [];
-  const texto = await colherChamadas(chamadas, () => gerarPeca(deps.ia!, { ...montado.pedido, qualificacao }).text);
-  if (!texto.trim()) throw new Error("A IA devolveu a peça vazia");
+  const escrito = await colherChamadas(chamadas, () => gerarPeca(deps.ia!, pedido).text);
+  if (!escrito.trim()) throw new Error("A IA devolveu a peça vazia");
+  // O artigo fora da lei recuperada, dos autos e das instruções sai marcado, como na peça gerada na tela.
+  const texto = marcarLeiSemFonte(escrito, leiPermitidaNoPedido(pedido));
   const pecaId = await withTenant(db, organizationId, async (tx) => {
     // Alguém pode ter gerado a peça pela tela enquanto a IA escrevia: a da pessoa fica.
     const [existente] = await tx.select({ id: pecas.id }).from(pecas).where(eq(pecas.prazoId, prazo.id)).limit(1);

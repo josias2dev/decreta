@@ -10,7 +10,7 @@
 import { extrairCitacoes } from "./citacoes.ts";
 import { AVISO_DE_QUEDA, blocosComPosicao, ehCampoEmBranco, ETIQUETA_INTERNA } from "./peca.ts";
 
-export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao" | "artigo_nao_verificado";
+export type TipoDoPonto = "completar" | "jurisprudencia" | "a_comprovar" | "colchete" | "campo_vazio" | "frase_quebrada" | "marca_interna" | "forca_sem_citacao" | "qualificacao" | "artigo_nao_verificado" | "lei_sem_fonte";
 
 /** Uma citação como a verificação da peça deixou: a chave, o selo e o porquê. */
 export interface CitacaoComSelo {
@@ -38,6 +38,36 @@ export interface ParteDoCadastro {
 }
 
 type Achado = Omit<PontoDaPeca, "inicio" | "fim"> & { inicio: number };
+
+/** A marca da lei que não veio da base de leis: a IA escreve sem número; o código põe depois do artigo citado fora da lista. */
+const MARCA_DA_LEI = /\[CONFERIR A LEI\s*:?\s*([^\]\n]*)\]/g;
+const SEGUIDA_DA_MARCA = /^\s*\[CONFERIR A LEI/;
+
+/**
+ * O texto com as marcas da lei trocadas por espaços, do mesmo tamanho: a citação
+ * de dentro da marca não conta de novo, e as posições continuam as do texto.
+ */
+export function semMarcasDaLei(texto: string): string {
+  return texto.replace(MARCA_DA_LEI, (m) => " ".repeat(m.length));
+}
+
+/**
+ * Cada artigo de lei citado fora de `permitidas` (a lei recuperada, os autos, as
+ * instruções) ganha, logo depois da citação, `[CONFERIR A LEI: <o trecho citado>]`.
+ * O que já tem a marca, ou está dentro de uma, fica como está.
+ */
+export function marcarLeiSemFonte(texto: string, permitidas: ReadonlySet<string>): string {
+  let saida = "";
+  let de = 0;
+  for (const c of extrairCitacoes(semMarcasDaLei(texto))) {
+    if (c.tipo !== "dispositivo" || permitidas.has(c.chave)) continue;
+    const fim = c.inicio + c.trecho.length;
+    if (SEGUIDA_DA_MARCA.test(texto.slice(fim))) continue;
+    saida += `${texto.slice(de, fim)} [CONFERIR A LEI: ${c.trecho.replace(/\s+/g, " ")}]`;
+    de = fim;
+  }
+  return saida + texto.slice(de);
+}
 
 const naoLetra = String.raw`(?<![\p{L}\d.])`;
 const PREPOSICOES = "em|de|do|da|dos|das|no|na|nos|nas|para|por|pelo|pela|com|ao|aos|sob|sobre|entre";
@@ -165,6 +195,13 @@ function qualificacao(texto: string, partes: readonly ParteDoCadastro[]): Achado
 export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCadastro[]; citacoes?: readonly CitacaoComSelo[]; demonstracao?: boolean } = {}): PontoDaPeca[] {
   const achados: Achado[] = [];
 
+  for (const m of texto.matchAll(MARCA_DA_LEI)) {
+    const falta = m[1]!.trim();
+    achados.push({ tipo: "lei_sem_fonte", trecho: m[0], inicio: m.index!, mensagem: falta ? `Lei a conferir: ${falta}. Não veio da base de leis do Decreta.` : "Lei a conferir: não veio da base de leis do Decreta." });
+  }
+  // Daqui em diante, a citação de dentro da marca não conta de novo.
+  const semMarcas = semMarcasDaLei(texto);
+
   for (const m of texto.matchAll(/\[(COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA)\s*:?\s*([^\]\n]*)\]/g)) {
     const falta = m[2]!.trim();
     if (m[1] === "COMPLETAR") achados.push({ tipo: "completar", trecho: m[0], inicio: m.index!, mensagem: falta ? `Falta completar: ${falta}.` : "Falta completar este ponto." });
@@ -175,7 +212,7 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
   for (const re of MARCAS_INTERNAS) for (const m of texto.matchAll(re)) achados.push({ tipo: "marca_interna", trecho: m[0], inicio: m.index!, mensagem: "Marca interna no texto. Apague antes de protocolar." });
 
   for (const m of texto.matchAll(/\[([^\]\n]{0,300})\]/g)) {
-    if (/^(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA)/.test(m[1]!)) continue;
+    if (/^(?:COMPLETAR|A COMPROVAR|JURISPRUD[ÊE]NCIA|CONFERIR A LEI)/.test(m[1]!)) continue;
     if (ehCampoEmBranco(m[1]!)) achados.push({ tipo: "colchete", trecho: m[0], inicio: m.index!, mensagem: `Campo sem preencher: ${m[0]}.` });
   }
 
@@ -193,7 +230,7 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
   }
 
   for (const m of texto.matchAll(FORCA)) {
-    const frase = fraseEmVolta(texto, m.index!, m.index! + m[0].length);
+    const frase = fraseEmVolta(semMarcas, m.index!, m.index! + m[0].length);
     const citaJulgado = extrairCitacoes(frase).some((c) => c.tipo !== "dispositivo");
     if (citaJulgado || /\[JURISPRUD[ÊE]NCIA/.test(frase)) continue;
     achados.push({ tipo: "forca_sem_citacao", trecho: m[0], inicio: m.index!, mensagem: `"${m[0]}" sem julgado que sustente. Cite do acervo ou tire a palavra.` });
@@ -203,7 +240,9 @@ export function checarPeca(texto: string, opcoes: { partes?: readonly ParteDoCad
 
   if (opcoes.citacoes?.length && !opcoes.demonstracao) {
     const naoVerificados = new Map(opcoes.citacoes.filter((c) => c.selo === "nao_verificada").map((c) => [c.chave, c.motivo]));
-    for (const c of extrairCitacoes(texto)) {
+    for (const c of extrairCitacoes(semMarcas)) {
+      // O artigo que já tem a marca da lei aparece uma vez só, pela marca.
+      if (SEGUIDA_DA_MARCA.test(texto.slice(c.inicio + c.trecho.length))) continue;
       const motivo = c.tipo === "dispositivo" ? naoVerificados.get(c.chave) : undefined;
       if (motivo !== undefined) achados.push({ tipo: "artigo_nao_verificado", trecho: c.trecho, inicio: c.inicio, mensagem: `Artigo não verificado: ${c.trecho}. ${motivo}` });
     }

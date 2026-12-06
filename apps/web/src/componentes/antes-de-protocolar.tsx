@@ -30,7 +30,7 @@ const ICONES: Record<TipoNaLista, LucideIcon> = {
   conferencia: Link2Off,
 };
 
-const TIPO_DO_PONTO = { completar: "falta", colchete: "falta", campo_vazio: "falta", jurisprudencia: "julgado", a_comprovar: "fato", frase_quebrada: "frase", marca_interna: "marca", forca_sem_citacao: "julgado", qualificacao: "parte", artigo_nao_verificado: "julgado" } as const;
+const TIPO_DO_PONTO = { completar: "falta", colchete: "falta", campo_vazio: "falta", jurisprudencia: "julgado", a_comprovar: "fato", frase_quebrada: "frase", marca_interna: "marca", forca_sem_citacao: "julgado", qualificacao: "parte", artigo_nao_verificado: "julgado", lei_sem_fonte: "julgado" } as const;
 
 /** Tudo que está em aberto, na ordem do texto. O que vale para a peça inteira vem primeiro. */
 export function pontosAntesDeProtocolar(texto: string, partes: readonly ParteDoCadastro[], peca: Peca | undefined, demonstracao = false): PontoNaLista[] {

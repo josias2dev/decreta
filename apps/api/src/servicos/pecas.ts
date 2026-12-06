@@ -1,5 +1,5 @@
 /** O pedido de peça que vai à IA: o mesmo na tela Gerar peça e no rascunho preparado sozinho. */
-import { extrairCitacoes, formatarDia } from "@decreta/core";
+import { extrairCitacoes, formatarDia, semMarcasDaLei } from "@decreta/core";
 import { analises, escritorios, pecas, prazos, processos, withTenant, type Database, type Tx, type VerificacaoDaPeca } from "@decreta/db";
 import { jeitoParaPeca, pontosEmTexto, type Briefing, type LeituraDaPecaContraria, type PedidoDePeca, type TipoDePeca } from "@decreta/ia";
 import { and, desc, eq } from "drizzle-orm";
@@ -94,7 +94,8 @@ export async function montarPedidoDePeca(
  * também o de gerar e de aplicar um ajuste. Falha da conferência sobe.
  */
 export async function verificarPeca(deps: DepsDoAcervo, organizationId: string, pecaId: string, texto: string): Promise<VerificacaoDaPeca> {
-  return guardarVerificacao(deps.db, organizationId, pecaId, texto, await verificarCitacoes(deps, organizationId, texto));
+  // A citação de dentro da marca [CONFERIR A LEI: ...] não conta de novo; as posições continuam as do texto.
+  return guardarVerificacao(deps.db, organizationId, pecaId, texto, await verificarCitacoes(deps, organizationId, semMarcasDaLei(texto)));
 }
 
 /**
@@ -107,7 +108,7 @@ export async function verificarPecaSemFalhar(deps: DepsDoAcervo, organizationId:
     await verificarPeca(deps, organizationId, pecaId, texto);
   } catch (err) {
     deps.log?.("as citações da peça não foram conferidas", { pecaId, error: err instanceof Error ? err.message : String(err) });
-    const citacoes: CitacaoVerificada[] = extrairCitacoes(texto).map((c) => ({ chave: c.chave, trecho: c.trecho, inicio: c.inicio, selo: "nao_verificada", motivo: "Não deu para conferir agora. Confira na fonte antes de usar.", texto: null, fonte: null }));
+    const citacoes: CitacaoVerificada[] = extrairCitacoes(semMarcasDaLei(texto)).map((c) => ({ chave: c.chave, trecho: c.trecho, inicio: c.inicio, selo: "nao_verificada", motivo: "Não deu para conferir agora. Confira na fonte antes de usar.", texto: null, fonte: null }));
     await guardarVerificacao(deps.db, organizationId, pecaId, texto, citacoes).catch((e) => deps.log?.("a verificação da peça não foi gravada", { pecaId, error: e instanceof Error ? e.message : String(e) }));
   }
 }

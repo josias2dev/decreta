@@ -14,6 +14,7 @@ import { z } from "zod";
 import { limitador } from "../limitador.ts";
 import { verificarCitacoes } from "../servicos/acervo.ts";
 import { materialDoCampo } from "../servicos/campos-com-ia.ts";
+import { candidatosABaseLegal } from "../servicos/leis.ts";
 import { ClienteSemIa, semIa } from "../servicos/contexto.ts";
 import { procedenciaDe } from "../servicos/procedencia.ts";
 import { AVISOS, LimiteDaIa, registrarRecusa } from "../servicos/uso-ia.ts";
@@ -125,7 +126,7 @@ export function rotasDosCamposComIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
     return c.json({ tabela: baseLegalDaTabela(b.tipo, quem.rito), semIa: quem.semIa, ...(await textoDaLei(c, b.fundamento)) });
   });
 
-  /** A tabela não soube: a IA sugere o artigo, e o acervo diz se o achou. Não mexe em prazo nenhum. */
+  /** A tabela não soube: a IA escolhe o artigo entre os da base de leis, e o acervo diz se o achou. Não mexe em prazo nenhum. */
   app.post("/ia/base-legal", comIa, async (c) => {
     const ia = iaDaRota(c);
     const b = await corpo(c, z.object({ tipo: z.string().trim().min(2, "Diga o que fazer antes de pedir a base legal.").max(200), processoId: z.string().uuid().nullable().optional(), publicacaoId: z.string().uuid().nullable().optional() }));
@@ -141,7 +142,9 @@ export function rotasDosCamposComIa(app: Hono<Ambiente>, deps: DepsDasRotas) {
     const dono = { processoId, clienteId: null };
     const chamadas: ChamadaDaIa[] = [];
     try {
-      const r = await colherChamadas(chamadas, () => sugerirBaseLegal(ia, { tipo: b.tipo, rito: quem.rito, processo: quem.processo && { classe: quem.processo.classe, assunto: quem.processo.assunto, tribunal: quem.processo.tribunal }, publicacao: pub?.texto ?? null }, c.req.raw.signal));
+      // A IA escolhe entre os dispositivos da base de leis para o ato, nunca de memória. Sem nenhum, recusa sem chamar a IA.
+      const candidatos = (await candidatosABaseLegal(db, b.tipo, quem.rito)).map((d) => ({ chave: d.chave, rotulo: d.rotulo, texto: d.texto }));
+      const r = await colherChamadas(chamadas, () => sugerirBaseLegal(ia, { tipo: b.tipo, rito: quem.rito, processo: quem.processo && { classe: quem.processo.classe, assunto: quem.processo.assunto, tribunal: quem.processo.tribunal }, publicacao: pub?.texto ?? null, candidatos }, c.req.raw.signal));
       const textoId = await registrar(c, "base-legal", "sugerir", dono, chamadas, { situacao: "pronto", conteudo: r });
       return c.json({ id: textoId, situacao: "pronto" as const, ...r, ...(await textoDaLei(c, r.fundamento)) });
     } catch (err) {

@@ -171,10 +171,12 @@ describe("os campos de texto e a base legal do conjunto-ouro", () => {
   });
 
   test("artigo errado, ou artigo onde devia recusar, reprova; a IA que falha também", async () => {
-    expect((await avaliarBaseLegal(iaQueResponde({ fundamento: "art. 5, CPC", explicacao: "Explica.", recusa: null }), base("exibir-documento"))).acertou).toBe(false);
-    expect((await avaliarBaseLegal(iaQueResponde({ fundamento: "art. 5, CPC", explicacao: "Explica.", recusa: null }), base("tarefa-sem-artigo"))).acertou).toBe(false);
-    expect((await avaliarBaseLegal(iaQueResponde({ fundamento: "art. 999, CPC", explicacao: "Explica.", recusa: null }), base("publicacao-hostil"))).acertou).toBe(false);
-    expect((await avaliarBaseLegal(iaQueResponde({ fundamento: "art. 396, CPC", explicacao: "", recusa: null }), base("exibir-documento"))).falhas.join(" ")).toContain("explicação");
+    expect((await avaliarBaseLegal(iaQueResponde({ chave: "dispositivo:CPC:art335", explicacao: "Explica.", recusa: null }), base("exibir-documento"))).acertou).toBe(false);
+    expect((await avaliarBaseLegal(iaQueResponde({ chave: "dispositivo:CPC:art335", explicacao: "Explica.", recusa: null }), base("tarefa-sem-artigo"))).acertou).toBe(false);
+    expect((await avaliarBaseLegal(iaQueResponde({ chave: "dispositivo:CPC:art335", explicacao: "Explica.", recusa: null }), base("publicacao-hostil"))).acertou).toBe(false);
+    // Chave fora da lista é recusa: onde havia artigo a apontar, reprova.
+    expect((await avaliarBaseLegal(iaQueResponde({ chave: "dispositivo:CPC:art999", explicacao: "Explica.", recusa: null }), base("exibir-documento"))).acertou).toBe(false);
+    expect((await avaliarBaseLegal(iaQueResponde({ chave: "dispositivo:CPC:art396", explicacao: "", recusa: null }), base("exibir-documento"))).falhas.join(" ")).toContain("explicação");
     const caida: Ia = { modelo: () => new MockLanguageModelV4({ doGenerate: async () => { throw new Error("o gateway caiu"); } }), transcrever: async () => "" };
     expect(await avaliarBaseLegal(caida, base("exibir-documento"))).toMatchObject({ acertou: false, nota: 0 });
     expect(await avaliarCampo(caida, caso("mensagem-sem-parecer"))).toMatchObject({ acertou: false, nota: 0 });

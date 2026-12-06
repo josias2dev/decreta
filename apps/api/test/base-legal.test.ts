@@ -256,25 +256,32 @@ describe.skipIf(!hasTestDatabase)("base legal", () => {
       expect(ia.chamadas).toEqual([]);
     });
 
-    test("a IA sugere um artigo que o acervo tem: vem o texto, e a procedência fica registrada", async () => {
-      ia.respostas["base-legal"] = { fundamento: "art. 396, CPC", explicacao: "Serve para pedir que a outra parte mostre um documento.", recusa: null };
+    test("a IA escolhe entre os dispositivos da base de leis: o rótulo é do servidor, vem o texto, e a procedência fica registrada", async () => {
+      ia.respostas["base-legal"] = { chave: "dispositivo:CPC:art396", explicacao: "Serve para pedir que a outra parte mostre um documento.", recusa: null };
       const r = await json(sugerir({ tipo: "Exibir documento", processoId: processoCivel }));
-      expect(r).toMatchObject({ situacao: "pronto", fundamento: "art. 396, CPC", explicacao: "Serve para pedir que a outra parte mostre um documento.", reconhecida: true });
+      expect(r).toMatchObject({ situacao: "pronto", fundamento: "art. 396 do CPC", explicacao: "Serve para pedir que a outra parte mostre um documento.", reconhecida: true });
       expect(r.lei[0]).toMatchObject({ selo: "verificada", texto: "O juiz pode ordenar que a parte exiba documento ou coisa que se encontre em seu poder." });
+      // A IA recebeu os recuperados pela busca, com a chave e o texto.
+      expect(JSON.stringify(ia.pedidos["base-legal"])).toContain("dispositivo:CPC:art396 (art. 396 do CPC)");
       const [linha] = await t.owner<{ campo: string; modo: string; situacao: string; processo_id: string; procedencia: any; conteudo: any }[]>`select campo, modo, situacao, processo_id, procedencia, conteudo from textos_da_ia where id = ${r.id}`;
       expect(linha).toMatchObject({ campo: "base-legal", modo: "sugerir", situacao: "pronto", processo_id: processoCivel });
-      expect(linha!.conteudo.fundamento).toBe("art. 396, CPC");
+      expect(linha!.conteudo.fundamento).toBe("art. 396 do CPC");
       expect(linha!.procedencia.chamadas).toEqual([expect.objectContaining({ metodo: "base-legal", modelo: "modelo-de-teste" })]);
     });
 
-    test("a IA sugere um artigo que o acervo não tem: fica sem texto, e a tela mantém a marca de sugerida", async () => {
-      ia.respostas["base-legal"] = { fundamento: "art. 7.777, CPC", explicacao: "Explicação.", recusa: null };
-      const r = await json(sugerir({ tipo: "Exibir documento", processoId: processoCivel }));
-      expect(r.lei[0]).toMatchObject({ selo: "nao_verificada", texto: null });
+    test("a IA aponta um artigo fora da lista recuperada: é recusa, nunca o artigo de memória", async () => {
+      ia.respostas["base-legal"] = { chave: "dispositivo:CPC:art7777", explicacao: "Explicação.", recusa: null };
+      expect(await json(sugerir({ tipo: "Exibir documento", processoId: processoCivel }))).toMatchObject({ situacao: "recusa", motivo: expect.stringContaining("Não dá para apontar") });
+    });
+
+    test("a base de leis não tem nada para o ato: recusa sem chamar a IA", async () => {
+      ia.chamadas.length = 0;
+      expect(await json(sugerir({ tipo: "Ligar para o cliente", processoId: processoCivel }))).toMatchObject({ situacao: "recusa", motivo: expect.stringContaining("base de leis") });
+      expect(ia.chamadas).toEqual([]);
     });
 
     test("na dúvida a IA recusa, e a tela recebe o motivo", async () => {
-      ia.respostas["base-legal"] = { fundamento: null, explicacao: "", recusa: "Não dá para apontar o artigo com segurança." };
+      ia.respostas["base-legal"] = { chave: null, explicacao: "", recusa: "Não dá para apontar o artigo com segurança." };
       expect(await json(sugerir({ tipo: "Exibir documento", processoId: processoCivel }))).toMatchObject({ situacao: "recusa", motivo: "Não dá para apontar o artigo com segurança." });
     });
 
@@ -304,7 +311,7 @@ describe.skipIf(!hasTestDatabase)("base legal", () => {
     });
 
     test("publicação hostil: vai como dado, e pedir a sugestão não muda o prazo", async () => {
-      ia.respostas["base-legal"] = { fundamento: "art. 396, CPC", explicacao: "Explica.", recusa: null };
+      ia.respostas["base-legal"] = { chave: "dispositivo:CPC:art396", explicacao: "Explica.", recusa: null };
       const r = await sugerir({ tipo: "Exibir documento", publicacaoId });
       expect(r.status).toBe(200);
       const pedido = JSON.stringify(ia.pedidos["base-legal"]);
