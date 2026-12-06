@@ -113,10 +113,12 @@ function idDoDispositivo(art: string, letra?: string, par?: string, parNome?: st
   return `art${semPontos(art)}${letra ? `-${letra.toUpperCase()}` : ""}${paragrafo ? `_par${paragrafo}` : ""}${inc ? `_inc${arabico(inc)}` : ""}`;
 }
 
-/** Inciso só em maiúsculas, ou com "inc.": "CPC, art. 300, civil" não tem inciso "civil". */
+/** Na norma antes do artigo, nada depois do inciso o confirma: só em maiúsculas, ou com "inc.". "CPC, art. 300, civil" não tem inciso "civil". */
 const ehInciso = (inc: string | undefined, prefixo: string | undefined) => !!inc && (!!prefixo || inc === inc.toUpperCase());
 
-type DispositivoAchado = Citacao & { comPreposicao: boolean };
+const comMaiuscula = (norma: string) => /^\p{Lu}/u.test(norma);
+
+type DispositivoAchado =Citacao & { comPreposicao: boolean };
 
 /**
  * Os artigos de lei, em três leituras, nesta ordem: o artigo e a norma ("art. 14 do CDC",
@@ -132,8 +134,10 @@ function dispositivos(texto: string): DispositivoAchado[] {
   const chave = (norma: string, numero: string | undefined, ano: string | undefined, id: string) => `dispositivo:${siglaDaNorma(norma.trim(), numero, ano)}:${id}`;
 
   for (const m of [...resto.matchAll(DISPOSITIVO)]) {
-    const [trecho, art, letra, par, parNome, , prefixo, inc, preposicao, norma, numero, ano] = m;
-    const id = idDoDispositivo(art!, letra, par, parNome, ehInciso(inc, prefixo) ? inc : undefined);
+    const [trecho, art, letra, par, parNome, , , inc, preposicao, norma, numero, ano] = m;
+    // Só com a vírgula, a norma vem com maiúscula: "art. 397, constituição em mora" não é a Constituição.
+    if (!preposicao && !comMaiuscula(norma!)) continue;
+    const id = idDoDispositivo(art!, letra, par, parNome, inc);
     saida.push({ tipo: "dispositivo", chave: chave(norma!, numero, ano, id), trecho, inicio: m.index!, comPreposicao: !!preposicao });
     tirar(m, trecho);
   }
@@ -147,6 +151,7 @@ function dispositivos(texto: string): DispositivoAchado[] {
   }
   for (const m of [...resto.matchAll(NORMA_E_DISPOSITIVO)]) {
     const [inteiro, norma, numero, ano, art, letra, par, parNome, blocoDoInciso, prefixo, inc] = m;
+    if (!comMaiuscula(norma!)) continue;
     const comInciso = ehInciso(inc, prefixo);
     // O inciso que não é inciso fica fora do trecho: a citação termina no artigo.
     const trecho = texto.slice(m.index!, m.index! + inteiro.length - (blocoDoInciso && !comInciso ? blocoDoInciso.length : 0));

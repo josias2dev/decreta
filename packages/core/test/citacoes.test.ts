@@ -139,6 +139,15 @@ describe("citações na peça", () => {
     expect(extrairCitacoes("Conforme o art. 9.999, CPC, decide-se.")[0]).toMatchObject({ trecho: "art. 9.999, CPC", inicio: 11 });
   });
 
+  test("só com a vírgula, a palavra comum não é norma: 'constituição em mora' não é a Constituição", () => {
+    expect(chaves("Conforme o art. 397, constituição em mora do devedor, e o ato de constituição, art. 3º, prevê.")).toEqual([]);
+    expect(chaves("A Constituição, art. 5º, e o Código Civil, art. 186.")).toEqual(["dispositivo:CF:art5", "dispositivo:CC:art186"]);
+  });
+
+  test("o inciso em minúscula, antes do 'da', continua inciso", () => {
+    expect(chaves("Pelo art. 5º, x, da CF.")).toEqual(["dispositivo:CF:art5_inc10"]);
+  });
+
   test("a palavra depois do inciso não vira inciso: 'CPC, art. 300, civil' é o art. 300", () => {
     const [c] = extrairCitacoes("Pelo CPC, art. 300, civil e processualmente.");
     expect(c).toMatchObject({ chave: "dispositivo:CPC:art300", trecho: "CPC, art. 300" });

@@ -204,4 +204,13 @@ describe.skipIf(!hasTestDatabase)("verificar peça", () => {
       ["irr:TST:13", "nao_verificada", "Não está no acervo guardado. Confira na fonte antes de usar."],
     ]);
   });
+
+  test("a lista de artigos: cada artigo com o seu selo, os dois com o trecho do grupo", async () => {
+    const citacoes = await verificarCitacoes({ db: t.db, fetch: fontes().fetch }, "org-sem-uso", "Pelos arts. 927 e 9.999 do CPC.", { soAcervo: true });
+    expect(citacoes.map((c) => [c.chave, c.trecho, c.inicio])).toEqual([
+      ["dispositivo:CPC:art927", "arts. 927 e 9.999 do CPC", 6],
+      ["dispositivo:CPC:art9999", "arts. 927 e 9.999 do CPC", 6],
+    ]);
+    expect(citacoes[1]).toMatchObject({ selo: "nao_verificada" });
+  });
 });
