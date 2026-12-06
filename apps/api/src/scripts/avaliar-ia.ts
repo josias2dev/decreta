@@ -7,7 +7,7 @@
  * Sai com erro quando algum prazo não cai no dia exato, quando um resumo ou uma
  * peça fica abaixo de 80% na rubrica, quando há citação fora da fonte ou quando a
  * conferência por código acha problema numa peça (frase quebrada, marca interna,
- * parte errada, data ou valor fora dos autos, julgado de memória). Também quando o
+ * parte errada, data ou valor fora dos autos, julgado ou artigo de lei de memória). Também quando o
  * texto de um campo fica abaixo de 80%, inventa fato ou a base legal erra o artigo.
  * Gasta uns centavos de IA; nunca roda na suíte de testes.
  */

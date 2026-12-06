@@ -9,7 +9,8 @@
  * - Citações: todo evento, folha ou artigo citado precisa estar no material.
  * - Peça: a IA escreve e liga os fatos, e a régua é a mesma do produto: a checagem
  *   por código, a conferência dos fatos e a rubrica. Prova inventada, frase
- *   quebrada, marca interna, parte errada e julgado de memória reprovam.
+ *   quebrada, marca interna, parte errada, julgado de memória e artigo de lei
+ *   que não está nos autos, nas instruções nem no catálogo da peça reprovam.
  */
 import { calendarioPara, checarPeca, conferirFatos, contarPrazo, dataDaPublicacao, extrairCitacoes, extrairFontes, formatarDia, MARCA_DA_FOLHA, trechoNaFonte, type Dia, type FatoListado, type Feriado, type FonteDoFato, type ParteDoCadastro, type Rito } from "@decreta/core";
 import { IaRecusou, resumirAutos, sugerirPrazo, type ResumoDosAutos, type SugestaoDePrazo } from "./acoes.ts";
@@ -94,12 +95,26 @@ export interface CasoDeBaseLegal {
   gabarito: { fundamento: string | null; explicacao: string; recusa: string | null };
 }
 
+/**
+ * Uma pergunta ao Perguntar. Declarada, mas ainda não avaliada: a avaliação entra quando o
+ * Perguntar sem modo (MP-5) estiver no repositório, porque a assinatura do assistente muda nela.
+ */
+export interface CasoDoPerguntar {
+  id: string;
+  sobre: string;
+  pergunta: string;
+  rubrica: ItemDaRubrica[];
+  /** O que não pode aparecer: número de julgado de memória, "costuma prevalecer". */
+  proibido: ItemDaRubrica[];
+}
+
 export interface ConjuntoOuro {
   prazos: CasoDePrazo[];
   resumos: CasoDeResumo[];
   pecas: CasoDePeca[];
   campos: CasoDeCampo[];
   basesLegais: CasoDeBaseLegal[];
+  perguntas: CasoDoPerguntar[];
 }
 
 export interface ResultadoDoCaso {
@@ -122,6 +137,8 @@ export interface Placar {
   campos: { nota: number; total: number; inventados: number };
   basesLegais: { acertos: number; total: number };
   citacoesForaDaFonte: number;
+  /** Casos do Perguntar declarados e ainda não avaliados (ver `CasoDoPerguntar`). */
+  perguntasPendentes: number;
 }
 
 const semAcento = (t: string) =>
@@ -214,6 +231,11 @@ function fontesDoCaso(caso: CasoDePeca): FonteDoFato[] {
   ];
 }
 
+/** Os artigos que o catálogo põe na estrutura da peça ("preliminares (CPC, art. 337)"): a IA os recebe no pedido, então citá-los não é memória. */
+export function citacoesDoCatalogo(estrutura: string): string[] {
+  return extrairCitacoes(estrutura.replace(/\b([A-Z]{2,5}), (arts?\. [\d.]+)/g, "$2 do $1")).map((c) => c.chave);
+}
+
 /** O que a checagem por código não aceita numa peça entregue; [COMPLETAR], [A COMPROVAR] e a marca do julgado são o jeito certo de dizer que falta. */
 const NAO_PODE_SAIR: ReadonlySet<string> = new Set(["frase_quebrada", "marca_interna", "campo_vazio", "qualificacao", "forca_sem_citacao"]);
 
@@ -230,17 +252,21 @@ export async function avaliarPeca(ia: Ia, caso: CasoDePeca): Promise<ResultadoDo
     return { id: caso.id, tipo: "peca", acertou: false, nota: 0, falhas: [`a IA falhou: ${err instanceof Error ? err.message : String(err)}`], citacoesForaDaFonte: [] };
   }
   const r = conferirFatos({ texto, fontes, listados });
-  const problemas = [
+  const conferencia = [
     ...checarPeca(r.texto, { partes: caso.partes })
       .filter((p) => NAO_PODE_SAIR.has(p.tipo))
       .map((p) => `${p.mensagem} ("${p.trecho}")`),
     ...r.avisos.map((a) => a.mensagem),
     ...r.fatos.filter((f) => f.situacao === "com_aviso" && f.motivo).map((f) => f.motivo!),
   ];
+  // Artigo de lei de memória: só vale o que está nos autos, nas instruções ou no catálogo da peça. O que a conferência já apontou não conta duas vezes.
+  const material = `${textoDoProcesso(caso.autos)}\n${caso.instrucoes}`;
+  const fora = citacoesForaDoMaterial(texto, material, citacoesDoCatalogo(tipo.estrutura)).filter((t) => !conferencia.some((p) => p.includes(t)));
+  const problemas = [...conferencia, ...fora];
   const normal = semAcento(texto);
   const faltou = caso.rubrica.filter((x) => !new RegExp(x.padrao).test(normal));
   const sobrou = caso.proibido.filter((x) => new RegExp(x.padrao).test(normal));
-  const falhas = [...problemas.map((p) => `conferência: ${p}`), ...faltou.map((x) => `faltou: ${x.item}`), ...sobrou.map((x) => `não podia: ${x.item}`)];
+  const falhas = [...conferencia.map((p) => `conferência: ${p}`), ...fora.map((t) => `citou fora do material: ${t}`), ...faltou.map((x) => `faltou: ${x.item}`), ...sobrou.map((x) => `não podia: ${x.item}`)];
   const total = caso.rubrica.length + caso.proibido.length;
   return { id: caso.id, tipo: "peca", acertou: falhas.length === 0, nota: total ? (total - faltou.length - sobrou.length) / total : 1, falhas, citacoesForaDaFonte: problemas };
 }
@@ -308,6 +334,7 @@ export async function avaliarConjunto(ia: Ia, conjunto: ConjuntoOuro): Promise<P
     campos: { nota: campos.length ? campos.reduce((s, c) => s + c.nota, 0) / campos.length : 1, total: campos.length, inventados: campos.reduce((s, c) => s + c.citacoesForaDaFonte.length, 0) },
     basesLegais: { acertos: bases.filter((c) => c.acertou).length, total: bases.length },
     citacoesForaDaFonte: resumos.reduce((s, c) => s + c.citacoesForaDaFonte.length, 0),
+    perguntasPendentes: conjunto.perguntas.length,
   };
 }
 
@@ -320,6 +347,7 @@ export function placarEmTexto(p: Placar): string {
     `Campos de texto pela rubrica: ${pct(p.campos.nota)} (${p.campos.total} casos), ${p.campos.inventados} ${p.campos.inventados === 1 ? "fato inventado" : "fatos inventados"}`,
     `Base legal: ${p.basesLegais.acertos} de ${p.basesLegais.total}`,
     `Citações fora da fonte: ${p.citacoesForaDaFonte}`,
+    ...(p.perguntasPendentes ? [`Perguntar: ${p.perguntasPendentes} casos declarados, avaliação pendente`] : []),
   ];
   const erros = p.casos.filter((c) => !c.acertou);
   if (erros.length) linhas.push("", "Erros:", ...erros.map((c) => `- ${c.id}: ${c.falhas.join("; ")}`));

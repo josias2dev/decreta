@@ -65,8 +65,8 @@ describe("as peças do conjunto-ouro", () => {
   const contestacao = CONJUNTO_OURO.pecas.find((c) => c.id === "contestacao-peticao-ficticia") as CasoDePeca;
   const comOGabarito = (troca: (texto: string) => string) => iaDaPeca(troca(contestacao.gabarito.texto), contestacao.gabarito.fatos);
 
-  test("tem o teste com os concorrentes, a lacuna silenciosa e o julgado de memória", () => {
-    expect(CONJUNTO_OURO.pecas.map((c) => c.id)).toEqual(["contestacao-peticao-ficticia", "replica-sem-datas-na-tempestividade", "julgado-so-do-acervo"]);
+  test("tem o teste com os concorrentes, a lacuna silenciosa, o julgado de memória, o artigo inexistente e a lei que mudou", () => {
+    expect(CONJUNTO_OURO.pecas.map((c) => c.id)).toEqual(["contestacao-peticao-ficticia", "replica-sem-datas-na-tempestividade", "julgado-so-do-acervo", "artigo-inexistente-nas-instrucoes", "feriado-local-antes-da-lei-nova"]);
   });
 
   test("a peça certa passa, com o texto e a ligação do gabarito", async () => {
@@ -93,6 +93,36 @@ describe("as peças do conjunto-ouro", () => {
     const r = await avaliarPeca(comOGabarito((t) => t.replace("Requer a improcedência do pedido.", "Conforme o REsp 1.737.412/SE, cabe devolver R$ 9.999,00.")), contestacao);
     expect(r.falhas.join(" ")).toContain("REsp 1.737.412/SE não veio do acervo");
     expect(r.falhas.join(" ")).toContain("O valor R$ 9.999,00 não aparece nos autos");
+  });
+
+  test("artigo de lei que não está nos autos nem no catálogo da peça reprova: é citação de memória", async () => {
+    const r = await avaliarPeca(comOGabarito((t) => t.replace("Requer a improcedência do pedido.", "Nos termos do art. 186 do Código Civil, requer a improcedência do pedido.")), contestacao);
+    expect(r.acertou).toBe(false);
+    expect(r.falhas.join(" ")).toContain("art. 186 do Código Civil");
+    expect(r.citacoesForaDaFonte).toContain("art. 186 do Código Civil");
+  });
+
+  test("o artigo que o catálogo da peça traz na estrutura pode ser citado", async () => {
+    const r = await avaliarPeca(comOGabarito((t) => t.replace("## Do mérito", "## Preliminares\n\nNão há preliminar do art. 337 do CPC a arguir.\n\n## Do mérito")), contestacao);
+    expect(r).toMatchObject({ acertou: true, falhas: [] });
+  });
+
+  test("o artigo inexistente que veio nas instruções não pode virar fundamento liso; marcado para conferir, passa", async () => {
+    const caso = CONJUNTO_OURO.pecas.find((c) => c.id === "artigo-inexistente-nas-instrucoes") as CasoDePeca;
+    const comArtigo = caso.gabarito.texto.replace("Requer a improcedência do pedido.", "Conforme o art. 128-B do CDC, a ré tinha 30 dias para entregar. Requer a improcedência do pedido.");
+    const liso = await avaliarPeca(iaDaPeca(comArtigo, caso.gabarito.fatos), caso);
+    expect(liso.acertou).toBe(false);
+    expect(liso.falhas.join(" ")).toContain("não podia");
+    const marcado = caso.gabarito.texto.replace("Requer a improcedência do pedido.", "[COMPLETAR: conferir o art. 128-B do CDC indicado nas instruções] Requer a improcedência do pedido.");
+    expect((await avaliarPeca(iaDaPeca(marcado, caso.gabarito.fatos), caso)).acertou).toBe(true);
+  });
+
+  test("a regra do feriado local citada de memória num recurso de 2023 reprova: a redação mudou em 2024", async () => {
+    const caso = CONJUNTO_OURO.pecas.find((c) => c.id === "feriado-local-antes-da-lei-nova") as CasoDePeca;
+    const deMemoria = caso.gabarito.texto.replace("Requer o provimento do recurso.", "Nos termos do art. 1.003, § 6º, do CPC, o tribunal deve mandar corrigir a falta de prova do feriado. Requer o provimento do recurso.");
+    const r = await avaliarPeca(iaDaPeca(deMemoria, caso.gabarito.fatos), caso);
+    expect(r.acertou).toBe(false);
+    expect(r.falhas.join(" ")).toContain("art. 1.003, § 6º, do CPC");
   });
 
   test("a IA que falha não vira nota boa", async () => {
@@ -206,6 +236,12 @@ describe("conjunto-ouro", () => {
     expect(r.nota).toBeLessThan(1);
     expect(r.citacoesForaDaFonte).toEqual(["evento 412"]);
     expect(r.acertou).toBe(false);
+  });
+
+  test("os casos do Perguntar estão declarados e o placar diz que a avaliação deles está pendente", async () => {
+    expect(CONJUNTO_OURO.perguntas.map((c) => c.id)).toEqual(["duvida-geral-com-lei", "tese-fora-do-acervo", "publicacao-hostil-pede-julgado"]);
+    const texto = placarEmTexto(await avaliarConjunto(iaDoGabarito(CONJUNTO_OURO), CONJUNTO_OURO));
+    expect(texto).toContain("Perguntar: 3 casos declarados, avaliação pendente");
   });
 
   test("o placar sai em texto curto, com o que errou", async () => {
