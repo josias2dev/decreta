@@ -58,7 +58,7 @@ const itemSchema = z
 
 /**
  * O controle concentrado do STF (ADI, ADC, ADO, ADPF) não tem situação: tem a espécie da
- * decisão que o BNP guarda, que nem sempre é a última (a ADPF 33 aparece pela cautelar).
+ * decisão que o BNP guarda, uma por número (em 06/12/2026, a ADPF 33 aparecia pela cautelar de 2004).
  * Decisão que o BNP ainda não usou não vira mérito por engano.
  */
 const DECISOES: Record<string, string> = {
