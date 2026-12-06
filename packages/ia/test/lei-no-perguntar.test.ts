@@ -119,6 +119,31 @@ describe("a chave de dispositivo em citar", () => {
     expect(conferidas).toEqual([CHAVE]);
   });
 
+  test("a terceira busca na lei da mesma resposta é recusada: a IA responde com o que já veio", async () => {
+    const buscas = ["prazo recurso", "prazo apelação", "apelação quinze dias"].map((busca) => ({ nome: "buscarLei", entrada: { busca, lei: "CPC" } }));
+    const r = conversarComAssistente(iaDoRoteiro([{ ferramentas: buscas }, "Pronto."]) as never, { quem, historico: [{ papel: "pessoa", texto: "Prazo para apelar?" }], dados: dadosComALei() });
+    const passos = await resultados(r);
+    // As buscas da mesma rodada correm juntas: a recusa pode voltar antes das outras.
+    expect(passos.map((p) => p.nome)).toEqual(["buscarLei", "buscarLei", "buscarLei"]);
+    const recusadas = passos.filter((p) => p.erro);
+    expect(recusadas).toHaveLength(1);
+    expect(recusadas[0]!.erro).toContain("Já são 2 buscas na lei nesta resposta");
+  });
+
+  test("a quinta citação da mesma resposta é recusada", async () => {
+    const citacoes = [1, 2, 3, 4, 5].map((n) => ({ ...citarO(), entrada: { ...citarO().entrada, afirmacao: `O prazo para apelar é de 15 dias, ponto ${n}.` } }));
+    const r = conversarComAssistente(iaDoRoteiro([{ ferramentas: [{ nome: "buscarLei", entrada: { busca: "prazo recurso", lei: "CPC" } }] }, { ferramentas: citacoes }, "Pronto."]) as never, {
+      quem,
+      historico: [{ papel: "pessoa", texto: "Prazo para apelar?" }],
+      dados: dadosComALei(),
+    });
+    const passos = (await resultados(r)).filter((p) => p.nome === "citar");
+    const recusadas = passos.filter((p) => p.erro);
+    expect(passos).toHaveLength(5);
+    expect(recusadas).toHaveLength(1);
+    expect(recusadas[0]!.erro).toContain("Já são 4 citações nesta resposta");
+  });
+
   test("no caminho do escritório, buscarLei fica de fora como o acervo de jurisprudência", async () => {
     const ia = iaDoRoteiro(["Pronto."]);
     await conversarComAssistente(ia as never, { caminho: "escritorio", quem, historico: [{ papel: "pessoa", texto: "Prazos da semana?" }], dados: dadosComALei() }).text;
