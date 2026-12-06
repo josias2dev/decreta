@@ -83,6 +83,20 @@ describe("a auditoria da resposta", () => {
     expect(await auditarResposta(ia, { resposta: RESPOSTA, citacoes: CONFERIDAS })).toBe(AVISO_DA_AUDITORIA);
   });
 
+  test("a frase sem o [n] que no texto vem antes da vírgula também confere", async () => {
+    const resposta = "O prazo para apelar é de 15 dias [1], contados em dias úteis, e o recurso adesivo segue o mesmo prazo.";
+    const { ia } = iaQueLista([{ frase: "O prazo para apelar é de 15 dias, contados em dias úteis, e o recurso adesivo segue o mesmo prazo.", citacoes: [] }]);
+    expect(await auditarResposta(ia, { resposta, citacoes: [] })).toBe(`**${SEM_FONTE_CONFERIDA}**\n- O prazo para apelar é de 15 dias, contados em dias úteis, e o recurso adesivo segue o mesmo prazo.`);
+  });
+
+  test("frase que não confere não apaga o bloco das que conferem: o bloco sai com elas e o aviso vai junto", async () => {
+    const { ia } = iaQueLista([
+      { frase: "O consumidor tem direito à inversão do ônus da prova.", citacoes: [] },
+      { frase: "Uma frase que a resposta nunca disse.", citacoes: [] },
+    ]);
+    expect(await auditarResposta(ia, { resposta: RESPOSTA, citacoes: CONFERIDAS })).toBe(`**${SEM_FONTE_CONFERIDA}**\n- O consumidor tem direito à inversão do ônus da prova.\n\n${AVISO_DA_AUDITORIA}`);
+  });
+
   test("a frase pode vir sem o negrito e sem o [n] do texto, e o bloco não passa de dez frases", async () => {
     const resposta = Array.from({ length: 12 }, (_, i) => `A regra **número ${i + 1}** vale para o caso [${i + 1}].`).join(" ");
     const { ia } = iaQueLista(Array.from({ length: 12 }, (_, i) => ({ frase: `A regra número ${i + 1} vale para o caso.`, citacoes: [] })));

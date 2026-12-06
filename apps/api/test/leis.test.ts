@@ -13,6 +13,7 @@ import { readEnv } from "../src/env.ts";
 import { criarEscritorio } from "../src/escritorio-novo.ts";
 import { guardarLeiDaTabela, guardarLeisDaTabela, redacaoDiferenteNaData, verificarCitacoes } from "../src/servicos/acervo.ts";
 import { buscarNasLeis, dispositivoPelaChave, rotuloDoDispositivo } from "../src/servicos/leis.ts";
+import { pedidoDeCitacao } from "@decreta/ia";
 
 const fixture = (nome: string) => Bun.file(new URL(`../../../packages/tribunais/test/fixtures/${nome}`, import.meta.url));
 
@@ -120,6 +121,17 @@ describe.skipIf(!hasTestDatabase)("as leis no acervo, dispositivo por dispositiv
     }
     expect(rotuloDoDispositivo("dispositivo:CDC:art4_inc2_ali1")).toBe("art. 4º, II, a, do CDC");
     expect(rotuloDoDispositivo("dispositivo:LEI-9099-1995:art3")).toBe("art. 3º da Lei nº 9.099/1995");
+  });
+
+  // O extrator não lê alínea nem parágrafo com letra ("§ 6º-A"): a citação desses sai como não verificada, nunca com o selo de outro dispositivo.
+  test("toda chave guardada pela carga é aceita por citar, e só a alínea e o parágrafo com letra não voltam pelo extrator", async () => {
+    const chaves = [...new Set((await t.owner<{ chave: string }[]>`select chave from acervo_dispositivos`).map((d) => d.chave))];
+    expect(chaves.length).toBeGreaterThan(100);
+    const recusadas = chaves.filter((chave) => !pedidoDeCitacao.safeParse({ chave, trecho: "um trecho qualquer com mais de vinte letras", afirmacao: "Uma afirmação qualquer." }).success);
+    expect(recusadas).toEqual([]);
+    const semVolta = chaves.filter((chave) => extrairCitacoes(rotuloDoDispositivo(chave))[0]?.chave !== chave);
+    expect(semVolta.filter((chave) => !/_ali\d|_par\d+-[A-Z]/.test(chave))).toEqual([]);
+    expect(semVolta).toContain("dispositivo:CPC:art85_par6-A");
   });
 
   test("o dispositivo pela chave, na versão em vigor na data (hoje, se não disser)", async () => {
