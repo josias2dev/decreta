@@ -16,6 +16,7 @@ import { registrarEvento, registrarEventoSemEscritorio } from "./eventos.ts";
 import { ipDoPedido, limitador, limitarPorIp } from "./limitador.ts";
 import type { createRotas } from "./rotas/index.ts";
 import type { Reporter } from "./sentry.ts";
+import { CAMINHO_DO_SINAL, repassarSinal } from "./sinal.ts";
 import type { Ajustes } from "./servicos/ajustes.ts";
 import type { ClienteAsaas, ConfigDaNfse } from "./servicos/asaas.ts";
 import { comoNasce } from "./servicos/assinatura.ts";
@@ -174,7 +175,13 @@ export function createApp(deps: AppDeps) {
     app.route("/api/app", deps.rotas);
   }
 
-  if (env.WEB_DIST) servirTelas(app, env.WEB_DIST, precoDaLanding(db, log));
+  if (env.POSTHOG_KEY) {
+    // Os eventos e a gravação da landing, a caminho do PostHog (sinal.ts). Uma visita manda alguns por minuto.
+    app.use(`${CAMINHO_DO_SINAL}/*`, limitarPorIp({ janelaMs: 60_000, maximo: 240 }, ipDoPedido));
+    app.on(["GET", "POST"], `${CAMINHO_DO_SINAL}/*`, repassarSinal(env.POSTHOG_HOST));
+  }
+
+  if (env.WEB_DIST) servirTelas(app, env.WEB_DIST, precoDaLanding(db, log), metaDoPostHog(env));
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
@@ -264,7 +271,15 @@ function precoDaLanding(db: Database, log: (msg: string, extra?: Record<string, 
  * em cache para sempre; as demais rotas caem no index.html (rotas do SPA). A
  * landing (`/`) e a demonstração são páginas estáticas à parte.
  */
-function servirTelas(app: Hono, dir: string, preco: () => Promise<PlanoDaLanding | null>) {
+/** A chave pública e a região do PostHog na landing, para o main.ts dela ligar as visitas. Sem chave, nada. */
+function metaDoPostHog(env: Env): string {
+  if (!env.POSTHOG_KEY) return "";
+  const ui = env.POSTHOG_HOST.includes("eu.i.posthog.com") ? "https://eu.posthog.com" : "https://us.posthog.com";
+  const attr = (v: string) => v.replace(/[^A-Za-z0-9_\-:/.]/g, "");
+  return `<meta name="decreta-ph" content="${attr(env.POSTHOG_KEY)}" data-api="${CAMINHO_DO_SINAL}" data-ui="${ui}" />`;
+}
+
+function servirTelas(app: Hono, dir: string, preco: () => Promise<PlanoDaLanding | null>, metaPostHog = "") {
   const raiz = resolve(dir);
   const index = join(raiz, "index.html");
   const html = { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" };
@@ -275,9 +290,9 @@ function servirTelas(app: Hono, dir: string, preco: () => Promise<PlanoDaLanding
     if (path.startsWith("/api/")) return c.notFound();
     if (path === "/") {
       const plano = await preco();
-      if (!plano) return pagina("landing.html");
-      landing ??= await Bun.file(join(raiz, "landing.html")).text();
-      return new Response(trocarPrecoDaLanding(landing, plano), { headers: html });
+      if (!plano && !metaPostHog) return pagina("landing.html");
+      landing ??= (await Bun.file(join(raiz, "landing.html")).text()).replace("</head>", () => `${metaPostHog}</head>`);
+      return new Response(plano ? trocarPrecoDaLanding(landing, plano) : landing, { headers: html });
     }
     if (path === "/demonstracao" || path === "/demonstracao/") return pagina("demonstracao/index.html");
     let alvo: string;

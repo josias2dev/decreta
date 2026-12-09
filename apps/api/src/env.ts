@@ -71,6 +71,13 @@ const schema = z.object({
   COFRE_SECRET: z.string().default(""),
   /** Projeto da API no Sentry. Vazio desliga o envio de erros. */
   SENTRY_DSN: z.string().default(""),
+  /**
+   * PostHog da landing: a chave pública do projeto (phc_...). Vazia, a landing não carrega nada do PostHog.
+   * O navegador fala só com /api/sinal (mesma origem, cabe no CSP e escapa dos bloqueadores), e a API repassa.
+   */
+  POSTHOG_KEY: z.string().default(""),
+  /** Região do projeto: https://us.i.posthog.com ou https://eu.i.posthog.com. */
+  POSTHOG_HOST: z.string().url().default("https://us.i.posthog.com"),
   /** Resend (e-mail transacional). Vazio: os e-mails só vão para o log e a tela mostra o link para copiar. */
   RESEND_API_KEY: z.string().default(""),
   EMAIL_FROM: z.string().default("Decreta <nao-responda@decreta.app>"),
