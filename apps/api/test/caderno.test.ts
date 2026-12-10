@@ -4,7 +4,7 @@
  * guarda só o que casou com ele (OAB da equipe ou número da carteira) e o
  * resto é descartado.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { dvCnj, hojeEm, somarDias } from "@decreta/core";
 import { processos, withTenant } from "@decreta/db";
@@ -257,7 +257,15 @@ describe.skipIf(!hasTestDatabase)("captura pelo caderno do DJEN", () => {
     const idDe = async (idExterno: string) => (await t.owner<{ id: string }[]>`select id from publicacoes where organization_id = ${souza} and id_externo = ${idExterno}`)[0]!.id;
 
     test("a saúde da captura e as publicações sem processo", async () => {
-      const r = await call("/publicacoes/saude");
+      // A rota usa o dia de hoje e olha os últimos 15 dias: com o relógio de verdade,
+      // os cadernos de 28/10 a 03/11 saem da janela e a lista fica vazia.
+      setSystemTime(new Date("2026-11-04T09:00:00-03:00"));
+      let r: Response;
+      try {
+        r = await call("/publicacoes/saude");
+      } finally {
+        setSystemTime();
+      }
       expect(r.status).toBe(200);
       const s = (await r.json()) as { tribunais: { tribunal: string }[]; semProcesso: number; alertas: string[] };
       expect(s.tribunais.map((x) => x.tribunal)).toContain("TJSC");
