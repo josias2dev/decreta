@@ -10,12 +10,16 @@ import { ehEventoDoSite } from "@decreta/core";
 import { API_URL } from "@/lib/api";
 import { registrarEventoDoSite } from "@/lib/eventos";
 import { ligarFundoAscii } from "@/lib/fundo-ascii";
+import { ligarVisitas } from "@/lib/visitas";
 
-/** Sessão aberta: direto para o dia. Sem sessão, conta a visita (quem volta logado ao site não é visita nova). */
+/** Sessão aberta: direto para o dia. Sem sessão, conta a visita e liga o PostHog (quem volta logado ao site não é visita nova). */
 async function verSessao() {
   const eu = await fetch(`${API_URL}/api/app/eu`, { credentials: "include" }).catch(() => null);
   if (eu?.ok) location.replace("/hoje");
-  else registrarEventoDoSite("visita");
+  else {
+    registrarEventoDoSite("visita");
+    ligarVisitas();
+  }
 }
 
 document.addEventListener("click", (e) => {
